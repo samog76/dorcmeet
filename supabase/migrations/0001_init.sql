@@ -134,6 +134,11 @@ end $$;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- accounts created before this migration ran
+insert into public.profiles (id, verified)
+select id, true from auth.users
+on conflict (id) do nothing;
+
 -- bump match on new message
 create or replace function public.touch_match()
 returns trigger language plpgsql security definer set search_path = public as $$

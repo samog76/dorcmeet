@@ -43,7 +43,7 @@ export default function Auth() {
     }
     setError(null)
     setBusy(true)
-    const { error } = await supabase.auth.signInWithOtp({ email: clean, options: { shouldCreateUser: true } })
+    const { error } = await supabase.auth.signInWithOtp({ email: clean, options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/app` } })
     setBusy(false)
     if (error) {
       setError(friendly(error.message))

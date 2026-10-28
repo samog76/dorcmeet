@@ -30,7 +30,8 @@ function PublicOnly({ children }: { children: React.ReactNode }) {
 }
 
 function RequireAuth() {
-  const { session, profile, loading } = useAuth()
+  const { session, profile, loading, profileChecked, refreshProfile, signOut } = useAuth()
+  if (session && profileChecked && !profile) return <ProfileMissing onRetry={refreshProfile} onSignOut={signOut} />
   if (loading || (session && !profile)) return <FullScreenSpinner />
   if (!session) return <Navigate to="/auth" replace />
   return (
@@ -40,6 +41,22 @@ function RequireAuth() {
         <CallOverlay />
       </CallProvider>
     </InboxProvider>
+  )
+}
+
+function ProfileMissing({ onRetry, onSignOut }: { onRetry: () => void; onSignOut: () => void }) {
+  return (
+    <div className="grid min-h-dvh place-items-center bg-ink px-6 text-center">
+      <div className="max-w-sm">
+        <p className="text-4xl">🛠️</p>
+        <h1 className="h-display mt-4 text-4xl">Almost there</h1>
+        <p className="mt-2 text-mist">You’re signed in, but your profile isn’t ready yet. Give it a moment and try again.</p>
+        <div className="mt-6 flex justify-center gap-2">
+          <button className="btn-primary" onClick={onRetry}>Try again</button>
+          <button className="btn-ghost" onClick={onSignOut}>Sign out</button>
+        </div>
+      </div>
+    </div>
   )
 }
 

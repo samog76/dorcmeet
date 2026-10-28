@@ -7,6 +7,8 @@ interface AuthState {
   session: Session | null
   profile: Profile | null
   loading: boolean
+  /** true once we have looked for the profile of the current session */
+  profileChecked: boolean
   refreshProfile: () => Promise<void>
   updateProfile: (patch: Partial<Profile>) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
@@ -18,14 +20,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
+  const [profileChecked, setProfileChecked] = useState(false)
 
   const loadProfile = useCallback(async (uid: string | undefined) => {
     if (!uid) {
       setProfile(null)
+      setProfileChecked(false)
       return
     }
     const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle()
     setProfile((data as Profile) ?? null)
+    setProfileChecked(true)
   }, [])
 
   useEffect(() => {
@@ -82,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <Ctx.Provider value={{ session, profile, loading, refreshProfile, updateProfile, signOut }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ session, profile, loading, profileChecked, refreshProfile, updateProfile, signOut }}>{children}</Ctx.Provider>
   )
 }
 
