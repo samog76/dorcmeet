@@ -2,7 +2,7 @@
 // session token with auth.admin.generateLink (which never sends an email itself).
 //
 // Mail providers, tried in this order using whichever secrets are set:
-//   RESEND_API_KEY (+ optional MAIL_FROM)  -> Resend, from codes@dorcmeet.com (free, 3,000/month)
+//   RESEND_API_KEY (+ optional MAIL_FROM)  -> Resend, from noreply@dorcmeet.com (free, 3,000/month)
 //   GMAIL_USER + GMAIL_APP_PASSWORD        -> Gmail SMTP (free, ~500/day)
 //   BREVO_API_KEY + MAIL_FROM              -> Brevo API (free, 300/day)
 // If one fails the next is tried, so a provider outage doesn't block sign-in.
@@ -68,7 +68,7 @@ function emailHtml(code: string) {
 
 async function sendVia(p: Provider, to: string, subject: string, text: string, html: string) {
   if (p === 'resend') {
-    const from = Deno.env.get('MAIL_FROM') || 'codes@dorcmeet.com'
+    const from = Deno.env.get('MAIL_FROM') || 'noreply@dorcmeet.com'
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'content-type': 'application/json' },
