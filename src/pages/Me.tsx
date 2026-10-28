@@ -76,11 +76,6 @@ export default function Me() {
             <p className="mt-2 text-sm"><span className="font-semibold text-gold">{pct}%</span> <span className="text-mist">profile strength</span></p>
           </div>
         </div>
-        {!profile.verified && (
-          <p className="relative mt-4 rounded-2xl border border-iris/20 bg-iris/10 px-4 py-3 text-sm text-iris">
-            Sign up with your @babcock.edu.ng email to get the verified badge — verified profiles get more connections.
-          </p>
-        )}
       </motion.div>
 
       {/* tabs */}

@@ -110,21 +110,25 @@ returns boolean language sql stable security definer set search_path = public as
   select exists(select 1 from matches where user_a = least(a,b) and user_b = greatest(a,b));
 $$;
 
+-- only Babcock University addresses (babcock.edu.ng or a subdomain) may sign up
+create or replace function public.enforce_babcock_email()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(new.email, '') !~* '^[^[:space:]@]+@([a-z0-9-]+\.)*babcock\.edu\.ng$' then
+    raise exception 'Only Babcock University email addresses can join dorcmeet';
+  end if;
+  return new;
+end $$;
+create trigger enforce_babcock_email before insert or update of email on auth.users
+  for each row execute function public.enforce_babcock_email();
+
 -- new auth user -> profile
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  -- email signups send first_name; Google sends full_name / name
+  -- every account is a Babcock address that proved ownership with an emailed code
   insert into public.profiles (id, first_name, verified)
-  values (
-    new.id,
-    left(coalesce(
-      nullif(new.raw_user_meta_data->>'first_name', ''),
-      split_part(coalesce(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name', ''), ' ', 1),
-      ''
-    ), 30),
-    coalesce(new.email, '') ilike '%babcock.edu.ng'
-  );
+  values (new.id, left(coalesce(new.raw_user_meta_data->>'first_name', ''), 30), true);
   return new;
 end $$;
 create trigger on_auth_user_created after insert on auth.users

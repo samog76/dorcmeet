@@ -42,3 +42,8 @@ const NOUN = ['Owl', 'Comet', 'Lily', 'Falcon', 'Sparrow', 'Orchid', 'Fox', 'Wil
 export function randomAlias() {
   return `${ADJ[Math.floor(Math.random() * ADJ.length)]} ${NOUN[Math.floor(Math.random() * NOUN.length)]}`
 }
+
+/** babcock.edu.ng or any subdomain of it (e.g. student.babcock.edu.ng). Mirrors the DB check. */
+export function isBabcockEmail(email: string) {
+  return /^[^\s@]+@([a-z0-9-]+\.)*babcock\.edu\.ng$/i.test(email.trim())
+}

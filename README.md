@@ -13,7 +13,7 @@ Quietly meet people on campus — friends, study buddies, fellowship, and maybe 
 - **Hangouts** – public group meetups (study jams, food runs, fellowship).
 - **Discretion** – Quick Hide (double-tap logo / Esc) swaps to a fake study planner; Discreet mode disguises the tab and hides previews; photo blur until connected; aliases.
 - **Sabbath mode** – Discover rests from Friday to Saturday sunset by default.
-- **Sign in** with email or Google. **Verified badge** for `@babcock.edu.ng` emails (works with a Babcock Google account too); block & report everywhere.
+- **Babcock-only sign-in** with a 6-digit email code (no passwords). Non-`babcock.edu.ng` addresses are rejected in the UI and by a database trigger. Block & report everywhere.
 
 ## Develop
 ```bash
@@ -22,6 +22,9 @@ npm run dev
 ```
 `.env` holds the public Supabase URL and anon key (protected by Row Level Security).
 Optional for calls behind strict NATs: `VITE_TURN_URL`, `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL`.
+
+## Auth email setup
+In Supabase → Authentication → Emails, make the **Magic Link** and **Confirm signup** templates include `{{ .Token }}` so students receive a code. Configure custom SMTP so codes reach non-team addresses.
 
 ## Database
 Schema, RLS policies, RPCs, realtime channel policies and the storage bucket live in `supabase/migrations/`.

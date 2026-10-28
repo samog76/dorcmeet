@@ -17,7 +17,7 @@ const FEATURES = [
   { icon: MapPin, title: 'Precision Find', body: 'Meeting at the library? A live compass points you to each other, metre by metre. Only while you both allow it.', tint: 'from-gold/30' },
   { icon: Phone, title: 'Chat, voice & video', body: 'Real-time messages, typing indicators, and peer-to-peer calls without swapping numbers.', tint: 'from-mint/25' },
   { icon: UsersRound, title: 'Hangouts', body: 'Study jams, food runs, fellowship circles. A normal reason to meet new people in public.', tint: 'from-iris/30' },
-  { icon: ShieldCheck, title: 'Safe & respectful', body: 'Verified Babcock emails, block & report anywhere, public meet spots, Sabbath-aware by default.', tint: 'from-mint/25' },
+  { icon: ShieldCheck, title: 'Safe & respectful', body: 'Babcock emails only, verified by code. Block & report anywhere, public meet spots, Sabbath-aware by default.', tint: 'from-mint/25' },
 ]
 
 function PhoneMock() {
@@ -112,7 +112,7 @@ export default function Landing() {
             Friends outside your hall, a study buddy for the library, someone to sit with at vespers — and maybe something more. Subtle, safe, and only for Babcockians.
           </motion.p>
           <motion.div className="mt-9 flex flex-wrap gap-3" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7 }}>
-            <Link to="/auth?mode=signup" className="btn-primary px-7 py-4 text-base">
+            <Link to="/auth" className="btn-primary px-7 py-4 text-base">
               Get started <ArrowRight size={18} />
             </Link>
             <Link to="/auth" className="btn-ghost px-7 py-4 text-base">
@@ -201,7 +201,7 @@ export default function Landing() {
         <motion.h2 className="h-display text-5xl sm:text-6xl" initial={{ opacity: 0, scale: 0.95 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }}>
           Your people are <span className="italic text-grad">already here.</span>
         </motion.h2>
-        <Link to="/auth?mode=signup" className="btn-primary mt-8 px-8 py-4 text-base">
+        <Link to="/auth" className="btn-primary mt-8 px-8 py-4 text-base">
           Join dorcmeet <ArrowRight size={18} />
         </Link>
         <p className="mt-10 text-xs text-mist/70">
