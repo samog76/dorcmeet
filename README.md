@@ -35,7 +35,7 @@ Codes are stored hashed, expire after 10 minutes, allow 5 attempts, and each add
 
 Mail is sent through whichever free providers have secrets set (Supabase → Edge Functions → Secrets), in this order, falling back to the next if one fails:
 - **Resend** – `RESEND_API_KEY`. Sends from `codes@dorcmeet.com` (override with `MAIL_FROM`). Needs dorcmeet.com verified in Resend. 3,000 emails a month.
-- **Gmail** – `GMAIL_USER` (your Gmail address) and `GMAIL_APP_PASSWORD` (a Google App Password). About 500 emails a day. Codes are sent as `noreply@dorcmeet.com` once that address is a verified Gmail “Send mail as” alias (Cloudflare Email Routing forwards it to the Gmail for verification); until then Gmail shows the Gmail address. Override with `GMAIL_FROM`.
+- **Gmail** – `GMAIL_USER` (your Gmail address) and `GMAIL_APP_PASSWORD` (a Google App Password). About 500 emails a day. Codes are sent as `noreply@dorcmeet.com` once that address is a verified Gmail “Send mail as” alias (Cloudflare Email Routing forwards it to the Gmail only long enough to verify, then the rule is set to **Drop** so the address never accepts replies); until then Gmail shows the Gmail address. Override with `GMAIL_FROM`.
 - **Brevo** – `BREVO_API_KEY` and `MAIL_FROM` (a sender address verified in Brevo). 300 emails a day.
 
 Until one is set, the app falls back to Supabase's built-in OTP email.

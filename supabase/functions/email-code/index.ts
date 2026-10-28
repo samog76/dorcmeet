@@ -64,6 +64,7 @@ function emailHtml(code: string) {
 <tr><td style="padding-top:20px;font-size:16px;line-height:24px;color:#C9C4DE">Here’s your sign-in code. It expires in 10 minutes.</td></tr>
 <tr><td style="padding-top:24px"><table role="presentation" cellpadding="0" cellspacing="0" align="center"><tr>${digits}</tr></table></td></tr>
 <tr><td style="padding-top:24px;font-size:13px;line-height:20px;color:#8D87A8">If you didn’t try to sign in, you can ignore this email. Never share this code with anyone.</td></tr>
+<tr><td style="padding-top:16px;border-top:1px solid #2A2540;font-size:12px;line-height:18px;color:#6E6889">This is an automated message from a no-reply address. Replies are not received.</td></tr>
 </table></td></tr></table></body></html>`
 }
 
@@ -88,7 +89,7 @@ async function sendVia(p: Provider, to: string, subject: string, text: string, h
       // Gmail only honours this From if the address is a verified "Send mail as" alias of the account;
       // otherwise it silently falls back to the Gmail address, so sending never breaks.
       const from = Deno.env.get('GMAIL_FROM') || 'noreply@dorcmeet.com'
-      await client.send({ from: `dorcmeet <${from}>`, replyTo: `noreply <${from}>`, to, subject, content: text, html })
+      await client.send({ from: `dorcmeet <${from}>`, to, subject, content: text, html })
     } finally {
       await client.close()
     }
@@ -104,7 +105,7 @@ async function sendVia(p: Provider, to: string, subject: string, text: string, h
 
 async function sendMail(to: string, code: string) {
   const subject = `${code} is your dorcmeet code`
-  const text = `Your dorcmeet sign-in code is ${code}. It expires in 10 minutes. If you didn't try to sign in, ignore this email.`
+  const text = `Your dorcmeet sign-in code is ${code}. It expires in 10 minutes. If you didn't try to sign in, ignore this email.\n\nThis is an automated message from a no-reply address. Replies are not received.`
   const html = emailHtml(code)
   let lastError: unknown = new Error('no mail provider configured')
   for (const p of providers()) {
