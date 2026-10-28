@@ -17,6 +17,15 @@ Quietly meet people on campus — friends, study buddies, fellowship, and maybe 
 - **Sabbath mode** – Discover rests from Friday to Saturday sunset by default.
 - **Babcock-only sign-in** with a 6-digit email code (no passwords). Non-`babcock.edu.ng` addresses are rejected in the UI and by a database trigger. Block & report everywhere.
 
+## dorcmeet Plus
+Weekly (₦500) or monthly (₦1,500) one-off payments through Paystack — no auto-renew; time stacks. Plans live in the `plans` table, so prices can change without a deploy.
+
+Plus unlocks: see who wants to connect, 10 secret crushes (free: 3) with crush hints, unlimited Discover (free: 30 a day, Lagos time), undo “Not now”, Discover filters, and stealth mode. Safety features, chat, calls and Precision Find stay free.
+
+Payments: the `billing` edge function creates a pending payment and a Paystack checkout; on return it verifies with Paystack and calls `grant_plus`. The `paystack-webhook` function does the same from Paystack’s signed `charge.success` event, so Plus is granted even if the browser closes. `grant_plus` is idempotent and only callable by the service role; users can’t write `plus_until`.
+
+Setup: add `PAYSTACK_SECRET_KEY` (Edge Functions → Secrets) and set the Paystack webhook URL to `https://gyokexidsrjekzpicrnq.supabase.co/functions/v1/paystack-webhook`.
+
 ## Admin dashboard
 `/admin` (also linked from **Me → Settings** for admins). Overview stats and 14-day trends, a reports queue (dismiss / resolve / suspend), user search with suspend & restore, hangout takedowns, and an append-only audit log. Admin rights live in the `admins` table and every admin function re-checks them in the database, so the UI guard is not the security boundary. Suspension hides the user, blocks messaging/hosting, and bans sign-in at the auth layer. Admins never see message contents. Add admins from **Users → Add admin**.
 

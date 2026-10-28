@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { BadgeCheck, LogOut, Save, ShieldCheck } from 'lucide-react'
+import { BadgeCheck, Crown, LogOut, Save, ShieldCheck } from 'lucide-react'
+import { isPlus } from '../lib/plus'
 import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
@@ -79,6 +80,19 @@ export default function Me() {
         </div>
       </motion.div>
 
+      <Link to="/app/plus" className={`mt-4 flex items-center gap-4 rounded-3xl border p-4 transition hover:bg-white/[0.04] ${isPlus(profile) ? 'border-gold/40 bg-gold/[0.07]' : 'border-line bg-surface'}`}>
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-ember-grad text-ink"><Crown size={20} /></span>
+        <span className="flex-1">
+          <span className="block font-semibold">{isPlus(profile) ? 'dorcmeet Plus' : 'Get dorcmeet Plus'}</span>
+          <span className="text-sm text-mist">
+            {isPlus(profile)
+              ? `Active until ${new Date(profile.plus_until!).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+              : 'See who wants to connect, unlimited Discover, filters & more'}
+          </span>
+        </span>
+        <span className="text-gold">→</span>
+      </Link>
+
       {/* tabs */}
       <div className="glass mt-5 flex rounded-2xl p-1">
         {TABS.map((t) => (
@@ -126,6 +140,17 @@ export default function Me() {
               <div className="card divide-y divide-line px-5">
                 <SettingRow title="Discreet mode" body="Tab shows “Study Planner”, previews and names hidden in chats, photos blurred in lists." checked={discreet} onChange={setDiscreet} />
                 <SettingRow title="Blur my photos" body="Others see a blur until you connect." checked={profile.blur_photos} onChange={(v) => toggle({ blur_photos: v })} />
+                {isPlus(profile) ? (
+                  <SettingRow title="Stealth mode" body="Only people you’ve said yes to can find you in Discover." checked={profile.stealth} onChange={(v) => toggle({ stealth: v })} />
+                ) : (
+                  <Link to="/app/plus" className="flex items-center gap-4 py-4">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold">Stealth mode <span className="chip ml-1 border-gold/30 bg-gold/10 py-0.5 text-[11px] text-gold"><Crown size={11} /> Plus</span></p>
+                      <p className="mt-0.5 text-sm text-mist">Only people you’ve said yes to can find you in Discover.</p>
+                    </div>
+                    <span className="text-gold">→</span>
+                  </Link>
+                )}
                 <SettingRow title="Sabbath mode" body="Pause Discover from Friday sunset to Saturday sunset." checked={profile.sabbath_mode} onChange={(v) => toggle({ sabbath_mode: v })} />
               </div>
               <div className="card p-5">

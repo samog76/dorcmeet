@@ -80,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const uid = session?.user.id
       if (!uid) return { error: 'Not signed in' }
       // strip server-managed columns
-      const { id: _i, verified: _v, created_at: _c, suspended: _s, ...rest } = patch
+      const { id: _i, verified: _v, created_at: _c, suspended: _s, plus_until: _p, ...rest } = patch
       const { data, error } = await supabase.from('profiles').update(rest).eq('id', uid).select('*').single()
       if (error) return { error: error.message }
       setProfile(data as Profile)

@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Heart, RotateCcw, X } from 'lucide-react'
+import { Crown, Heart, Lock, RotateCcw, SlidersHorizontal, Undo2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import type { Intent, Profile } from '../lib/types'
-import { INTENTS } from '../lib/campus'
+import { ALL_HALLS, INTENTS, INTERESTS, LEVELS, SCHOOLS } from '../lib/campus'
+import { FREE_CRUSHES, FREE_DAILY_SWIPES, PLUS_CRUSHES, isPlus } from '../lib/plus'
 import { isSabbath } from '../lib/sabbath'
 import { useAuth } from '../context/AuthContext'
 import { useInbox } from '../context/InboxContext'
@@ -15,6 +16,9 @@ import { ProfileDetails } from '../components/ProfileDetails'
 import { MatchCelebration } from '../components/MatchCelebration'
 import { Empty } from '../components/Empty'
 import { Spinner } from '../components/Spinner'
+
+interface Filters { level: number | null; faculty: string | null; hall: string | null; interest: string | null }
+const NO_FILTERS: Filters = { level: null, faculty: null, hall: null, interest: null }
 
 export default function Discover() {
   const { profile } = useAuth()
@@ -27,6 +31,13 @@ export default function Discover() {
   const [viewing, setViewing] = useState<Profile | null>(null)
   const [celebrate, setCelebrate] = useState<{ peer: Profile; matchId: string; crush: boolean } | null>(null)
   const [browseSabbath, setBrowseSabbath] = useState(false)
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS)
+  const [filterOpen, setFilterOpen] = useState(false)
+  const [limitHit, setLimitHit] = useState(false)
+  const [likesCount, setLikesCount] = useState(0)
+  const [lastPass, setLastPass] = useState<Profile | null>(null)
+  const plus = isPlus(profile)
+  const activeFilters = plus ? Object.values(filters).filter((v) => v !== null).length : 0
   const top = useRef<SwipeCardHandle>(null)
   const seen = useRef(new Set<string>())
   const fetching = useRef(false)
@@ -41,7 +52,15 @@ export default function Discover() {
         seen.current.clear()
         setLoading(true)
       }
-      const { data, error } = await supabase.rpc('discover', { p_intent: intent, p_limit: 20 })
+      const f = plus ? filters : NO_FILTERS
+      const { data, error } = await supabase.rpc('discover_v2', {
+        p_intent: intent,
+        p_limit: 20,
+        p_level: f.level,
+        p_faculty: f.faculty,
+        p_hall: f.hall,
+        p_interest: f.interest,
+      })
       fetching.current = false
       if (error) {
         toast(error.message, 'error')
@@ -53,12 +72,17 @@ export default function Discover() {
       setDeck((d) => (reset ? fresh : [...d, ...fresh]))
       setLoading(false)
     },
-    [intent, toast],
+    [intent, toast, plus, filters],
   )
 
   useEffect(() => {
     load(true)
   }, [load])
+
+  useEffect(() => {
+    supabase.rpc('likes_received_count').then(({ data }) => setLikesCount(typeof data === 'number' ? data : 0))
+    supabase.rpc('swipes_left_today').then(({ data }) => setLimitHit(data === 0))
+  }, [])
 
   useEffect(() => {
     if (!loading && deck.length > 0 && deck.length < 3) load()
@@ -68,16 +92,31 @@ export default function Discover() {
     setDeck((d) => d.filter((x) => x.id !== p.id))
     const { data, error } = await supabase.rpc('swipe', { target: p.id, act: dir })
     if (error) {
-      toast(error.message, 'error')
       setDeck((d) => [p, ...d])
+      if (error.message.includes('daily_limit')) setLimitHit(true)
+      else if (error.message.includes('crush_limit'))
+        toast(plus ? `You’re holding ${PLUS_CRUSHES} secret crushes — the most at once.` : `You’ve used your ${FREE_CRUSHES} secret crushes. Plus gives you ${PLUS_CRUSHES}.`, 'error', plus ? undefined : () => navigate('/app/plus'))
+      else toast(error.message, 'error')
       return
     }
+    setLastPass(dir === 'pass' ? p : null)
     if (dir === 'crush' && !data?.matched) toast('Crush saved. They’ll never know — unless it’s mutual 🤫', 'success')
     if (data?.matched) {
       ownMatches.current.add(data.match_id)
       setCelebrate({ peer: p, matchId: data.match_id, crush: !!data.crush })
       refresh()
     }
+  }
+
+  const undo = async () => {
+    if (!plus) return navigate('/app/plus')
+    if (!lastPass || !profile) return
+    const p = lastPass
+    setLastPass(null)
+    const { error } = await supabase.from('swipes').delete().eq('swiper', profile.id).eq('swiped', p.id).eq('action', 'pass')
+    if (error) return toast('Couldn’t undo that one.', 'error')
+    seen.current.add(p.id)
+    setDeck((d) => [p, ...d.filter((x) => x.id !== p.id)])
   }
 
   // keyboard: ← pass, → connect, ↑ crush
@@ -97,7 +136,7 @@ export default function Discover() {
     return (p: Profile) => p.interests.filter((i) => mine.has(i))
   }, [profile?.interests])
 
-  const filters = INTENTS.filter((i) => i.id !== 'something_more' || profile?.intents.includes('something_more'))
+  const intentChips = INTENTS.filter((i) => i.id !== 'something_more' || profile?.intents.includes('something_more'))
   const visible = deck.slice(0, 3)
 
   return (
@@ -107,10 +146,19 @@ export default function Discover() {
           <h1 className="h-display text-4xl">Discover</h1>
           <p className="text-sm text-mist">Swipe, or use ← → ↑</p>
         </div>
+        <div className="flex items-center gap-2">
+          {likesCount > 0 && (
+            <Link to="/app/likes" className="chip border-ember/40 bg-ember/10 py-1.5 text-ember">💌 {likesCount}</Link>
+          )}
+          <button onClick={() => setFilterOpen(true)} className="relative grid h-10 w-10 place-items-center rounded-full border border-line bg-white/[0.04] hover:bg-white/[0.08]" aria-label="Filters">
+            <SlidersHorizontal size={18} />
+            {activeFilters > 0 && <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-gold text-[11px] font-bold text-ink">{activeFilters}</span>}
+          </button>
+        </div>
       </div>
 
       <div className="scrollbar-none -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1">
-        {[{ id: null, emoji: '✦', short: 'Everyone' }, ...filters].map((f) => (
+        {[{ id: null, emoji: '✦', short: 'Everyone' }, ...intentChips].map((f) => (
           <button key={String(f.id)} onClick={() => setIntent(f.id as Intent | null)} className={`chip relative shrink-0 ${intent === f.id ? 'text-ink' : ''}`}>
             {intent === f.id && <motion.span layoutId="intent-pill" className="absolute inset-0 rounded-full bg-gold" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />}
             <span className="relative">{f.emoji} {f.short}</span>
@@ -125,6 +173,18 @@ export default function Discover() {
             title="Happy Sabbath"
             body="Discover is resting until sunset on Saturday. Your chats still work — and so does rest."
             action={<button className="btn-ghost" onClick={() => setBrowseSabbath(true)}>Browse anyway</button>}
+          />
+        ) : limitHit && !plus ? (
+          <Empty
+            emoji="⏳"
+            title="That’s today’s 30"
+            body={`Free accounts meet ${FREE_DAILY_SWIPES} people a day — fresh faces at midnight. Plus removes the limit.`}
+            action={
+              <div className="flex gap-2">
+                <Link className="btn-ghost" to="/app/hangouts">Hangouts</Link>
+                <Link className="btn-primary" to="/app/plus"><Crown size={16} /> Get Plus</Link>
+              </div>
+            }
           />
         ) : loading ? (
           <Spinner label="Finding Babcockians…" />
@@ -160,8 +220,11 @@ export default function Discover() {
         )}
       </div>
 
-      {!resting && !loading && visible.length > 0 && (
-        <div className="relative z-20 flex items-center justify-center gap-5 py-4">
+      {!resting && !loading && !(limitHit && !plus) && visible.length > 0 && (
+        <div className="relative z-20 flex items-center justify-center gap-4 py-4">
+          <ActionButton label={plus ? 'Undo' : 'Undo (Plus)'} onClick={undo} className={`h-11 w-11 ${plus && lastPass ? 'text-gold' : 'text-mist/50'}`}>
+            <Undo2 size={18} />
+          </ActionButton>
           <ActionButton label="Not now" onClick={() => top.current?.fling('pass')} className="h-16 w-16 text-mist">
             <X size={28} />
           </ActionButton>
@@ -194,6 +257,25 @@ export default function Discover() {
         )}
       </Sheet>
 
+      <Sheet open={filterOpen} onClose={() => setFilterOpen(false)} title="Filters">
+        {!plus && (
+          <Link to="/app/plus" className="mb-4 flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/10 p-4 text-sm">
+            <Lock size={18} className="shrink-0 text-gold" />
+            <span><span className="font-semibold text-gold">Filters are a Plus feature.</span> Narrow Discover by level, school, hall and interests.</span>
+          </Link>
+        )}
+        <fieldset disabled={!plus} className={`space-y-4 ${plus ? '' : 'opacity-50'}`}>
+          <FilterSelect label="Level" value={filters.level?.toString() ?? ''} options={LEVELS.map((l) => [String(l), `${l}L`])} onChange={(v) => setFilters({ ...filters, level: v ? Number(v) : null })} />
+          <FilterSelect label="School" value={filters.faculty ?? ''} options={SCHOOLS.map((x) => [x, x])} onChange={(v) => setFilters({ ...filters, faculty: v || null })} />
+          <FilterSelect label="Hall" value={filters.hall ?? ''} options={ALL_HALLS.map((x) => [x, x])} onChange={(v) => setFilters({ ...filters, hall: v || null })} />
+          <FilterSelect label="Into" value={filters.interest ?? ''} options={INTERESTS.map((x) => [x, x])} onChange={(v) => setFilters({ ...filters, interest: v || null })} />
+        </fieldset>
+        <div className="mt-6 grid grid-cols-2 gap-2">
+          <button className="btn-ghost" disabled={!plus || activeFilters === 0} onClick={() => setFilters(NO_FILTERS)}>Clear</button>
+          <button className="btn-primary" onClick={() => setFilterOpen(false)}>Done</button>
+        </div>
+      </Sheet>
+
       <MatchCelebration
         me={profile}
         peer={celebrate?.peer ?? null}
@@ -221,5 +303,19 @@ function ActionButton({ children, label, onClick, className }: { children: React
     >
       {children}
     </motion.button>
+  )
+}
+
+function FilterSelect({ label, value, options, onChange }: { label: string; value: string; options: string[][]; onChange: (v: string) => void }) {
+  return (
+    <label className="block">
+      <span className="label">{label}</span>
+      <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="" className="bg-night">Any</option>
+        {options.map(([v, l]) => (
+          <option key={v} value={v} className="bg-night">{l}</option>
+        ))}
+      </select>
+    </label>
   )
 }

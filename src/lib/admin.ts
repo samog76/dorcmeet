@@ -15,6 +15,9 @@ export interface Overview {
   messages_24h: number
   hangouts_upcoming: number
   open_reports: number
+  plus_active: number
+  revenue_kobo: number
+  revenue_30d_kobo: number
   series: { day: string; signups: number; matches: number }[]
   levels: { label: string; value: number }[]
   intents: { label: string; value: number }[]

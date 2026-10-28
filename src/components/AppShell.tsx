@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion'
-import { Compass, EyeOff, MessageCircle, ShieldCheck, Sparkles, UsersRound, UserRound } from 'lucide-react'
+import { Compass, Crown, EyeOff, MessageCircle, ShieldCheck, Sparkles, UsersRound, UserRound } from 'lucide-react'
+import { isPlus } from '../lib/plus'
 import { NavLink, useLocation, useOutlet } from 'react-router-dom'
 import { useRef } from 'react'
 import { useAuth } from '../context/AuthContext'
@@ -59,6 +60,9 @@ export function AppShell() {
               )}
             </NavLink>
           ))}
+          <NavLink to="/app/plus" className="mt-2 flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/10 px-4 py-3 font-semibold text-gold hover:bg-gold/15">
+            <Crown size={20} /> {isPlus(profile) ? 'Plus' : 'Get Plus'}
+          </NavLink>
           {isAdmin && (
             <NavLink to="/admin" className="mt-2 flex items-center gap-3 rounded-2xl px-4 py-3 font-semibold text-gold hover:bg-gold/10">
               <ShieldCheck size={20} /> Admin
@@ -96,10 +100,15 @@ export function AppShell() {
             </button>
             <div className="flex items-center gap-2">
               {crushCount > 0 && (
-                <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="chip border-gold/30 bg-gold/10 py-1 text-xs text-gold">
-                  🤫 {crushCount}
-                </motion.span>
+                <NavLink to="/app/likes">
+                  <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="chip border-gold/30 bg-gold/10 py-1 text-xs text-gold">
+                    🤫 {crushCount}
+                  </motion.span>
+                </NavLink>
               )}
+              <NavLink to="/app/plus" className={`grid h-10 w-10 place-items-center rounded-full active:scale-95 ${isPlus(profile) ? 'bg-gold/15 text-gold' : 'bg-white/5 text-gold'}`} aria-label="dorcmeet Plus">
+                <Crown size={18} />
+              </NavLink>
               <button onClick={hide} className="grid h-10 w-10 place-items-center rounded-full bg-white/5 text-mist active:scale-95" aria-label="Quick hide">
                 <EyeOff size={18} />
               </button>

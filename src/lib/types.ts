@@ -23,6 +23,8 @@ export interface Profile {
   blur_photos: boolean
   sabbath_mode: boolean
   suspended: boolean
+  plus_until: string | null
+  stealth: boolean
   onboarded: boolean
   last_seen: string
   created_at: string

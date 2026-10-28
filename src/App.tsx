@@ -21,6 +21,9 @@ const Find = lazy(() => import('./pages/Find'))
 const Hangouts = lazy(() => import('./pages/Hangouts'))
 const Guide = lazy(() => import('./pages/Guide'))
 const Me = lazy(() => import('./pages/Me'))
+const Plus = lazy(() => import('./pages/Plus'))
+const Likes = lazy(() => import('./pages/Likes'))
+const AdminPayments = lazy(() => import('./pages/admin/Payments'))
 const AdminShell = lazy(() => import('./pages/admin/AdminShell').then((m) => ({ default: m.AdminShell })))
 const AdminOverview = lazy(() => import('./pages/admin/Overview'))
 const AdminReports = lazy(() => import('./pages/admin/Reports'))
@@ -109,6 +112,7 @@ export default function App() {
                     <Route path="users" element={<AdminUsers />} />
                     <Route path="hangouts" element={<AdminHangouts />} />
                     <Route path="log" element={<AdminLog />} />
+                    <Route path="payments" element={<AdminPayments />} />
                   </Route>
                   <Route path="/app" element={<RequireOnboarded />}>
                     <Route index element={<Discover />} />
@@ -118,6 +122,8 @@ export default function App() {
                     <Route path="hangouts" element={<Hangouts />} />
                     <Route path="guide" element={<Guide />} />
                     <Route path="me" element={<Me />} />
+                    <Route path="plus" element={<Plus />} />
+                    <Route path="likes" element={<Likes />} />
                   </Route>
                 </Route>
                 <Route path="*" element={<Navigate to="/" replace />} />

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { adminApi, SERIES, type Overview as Data } from '../../lib/admin'
 import { INTENTS } from '../../lib/campus'
+import { naira } from '../../lib/plus'
 import { Spinner } from '../../components/Spinner'
 import { BarList, TrendChart } from './charts'
 
@@ -51,6 +52,7 @@ export default function Overview() {
     { label: 'Connections', value: data.matches },
     { label: 'Messages', value: data.messages, sub: `${data.messages_24h} in the last 24h` },
     { label: 'Upcoming hangouts', value: data.hangouts_upcoming },
+    { label: 'Plus members', value: data.plus_active, sub: 'active right now' },
   ]
 
   return (
@@ -82,6 +84,17 @@ export default function Overview() {
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
         {tiles.map((t, i) => <Tile key={t.label} {...t} i={i} />)}
       </div>
+
+      <Link to="/admin/payments" className="card mt-3 flex items-center justify-between gap-4 p-5 hover:bg-white/[0.03]">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-mist">Plus revenue · last 30 days</p>
+          <p className="h-display mt-2 text-4xl">{naira(data.revenue_30d_kobo)}</p>
+        </div>
+        <div className="text-right">
+          <p className="text-xs text-mist">All time</p>
+          <p className="font-semibold">{naira(data.revenue_kobo)}</p>
+        </div>
+      </Link>
 
       <div className="mt-4">
         <TrendChart

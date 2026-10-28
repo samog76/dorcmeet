@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { ArrowLeft, Flag, LayoutDashboard, ScrollText, ShieldCheck, UsersRound, CalendarDays } from 'lucide-react'
+import { ArrowLeft, Flag, LayoutDashboard, ScrollText, ShieldCheck, UsersRound, CalendarDays, Wallet } from 'lucide-react'
 import { NavLink, Navigate, useLocation, useOutlet } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
@@ -12,6 +12,7 @@ const NAV = [
   { to: '/admin/reports', label: 'Reports', icon: Flag },
   { to: '/admin/users', label: 'Users', icon: UsersRound },
   { to: '/admin/hangouts', label: 'Hangouts', icon: CalendarDays },
+  { to: '/admin/payments', label: 'Payments', icon: Wallet },
   { to: '/admin/log', label: 'Audit log', icon: ScrollText },
 ]
 
