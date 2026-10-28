@@ -15,6 +15,9 @@ Quietly meet people on campus — friends, study buddies, fellowship, and maybe 
 - **Sabbath mode** – Discover rests from Friday to Saturday sunset by default.
 - **Babcock-only sign-in** with a 6-digit email code (no passwords). Non-`babcock.edu.ng` addresses are rejected in the UI and by a database trigger. Block & report everywhere.
 
+## Admin dashboard
+`/admin` (also linked from **Me → Settings** for admins). Overview stats and 14-day trends, a reports queue (dismiss / resolve / suspend), user search with suspend & restore, hangout takedowns, and an append-only audit log. Admin rights live in the `admins` table and every admin function re-checks them in the database, so the UI guard is not the security boundary. Suspension hides the user, blocks messaging/hosting, and bans sign-in at the auth layer. Admins never see message contents. Add admins from **Users → Add admin**.
+
 ## Develop
 ```bash
 npm install

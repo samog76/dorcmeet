@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { BadgeCheck, LogOut, Save } from 'lucide-react'
+import { BadgeCheck, LogOut, Save, ShieldCheck } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
@@ -19,7 +20,7 @@ function completeness(p: Profile) {
 }
 
 export default function Me() {
-  const { profile, session, updateProfile, signOut } = useAuth()
+  const { profile, session, updateProfile, signOut, isAdmin } = useAuth()
   const { discreet, setDiscreet } = useDiscreet()
   const toast = useToast()
   const [tab, setTab] = useState<(typeof TABS)[number]>('Preview')
@@ -133,6 +134,16 @@ export default function Me() {
                   Double-tap the dorcmeet logo, tap the eye icon, or press <kbd className="rounded bg-white/10 px-1.5 py-0.5 text-xs">Esc</kbd> to instantly switch to a plain study planner. To come back, press and hold the “Study Planner” title (or triple-tap it).
                 </p>
               </div>
+              {isAdmin && (
+                <Link to="/admin" className="card flex items-center gap-4 border-gold/30 p-5 hover:bg-white/[0.04]">
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-gold/15 text-gold"><ShieldCheck size={20} /></span>
+                  <span className="flex-1">
+                    <span className="block font-semibold">Admin dashboard</span>
+                    <span className="text-sm text-mist">Reports, users, hangouts and stats</span>
+                  </span>
+                  <span className="text-gold">→</span>
+                </Link>
+              )}
               <div className="card p-5 text-sm text-mist">
                 Signed in as <span className="text-white">{session?.user.email}</span>
               </div>

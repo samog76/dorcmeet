@@ -21,6 +21,12 @@ const Find = lazy(() => import('./pages/Find'))
 const Hangouts = lazy(() => import('./pages/Hangouts'))
 const Guide = lazy(() => import('./pages/Guide'))
 const Me = lazy(() => import('./pages/Me'))
+const AdminShell = lazy(() => import('./pages/admin/AdminShell').then((m) => ({ default: m.AdminShell })))
+const AdminOverview = lazy(() => import('./pages/admin/Overview'))
+const AdminReports = lazy(() => import('./pages/admin/Reports'))
+const AdminUsers = lazy(() => import('./pages/admin/Users'))
+const AdminHangouts = lazy(() => import('./pages/admin/Hangouts'))
+const AdminLog = lazy(() => import('./pages/admin/Log'))
 
 function PublicOnly({ children }: { children: React.ReactNode }) {
   const { session, loading } = useAuth()
@@ -32,6 +38,7 @@ function PublicOnly({ children }: { children: React.ReactNode }) {
 function RequireAuth() {
   const { session, profile, loading, profileChecked, refreshProfile, signOut } = useAuth()
   if (session && profileChecked && !profile) return <ProfileMissing onRetry={refreshProfile} onSignOut={signOut} />
+  if (profile?.suspended) return <Suspended onSignOut={signOut} />
   if (loading || (session && !profile)) return <FullScreenSpinner />
   if (!session) return <Navigate to="/auth" replace />
   return (
@@ -41,6 +48,19 @@ function RequireAuth() {
         <CallOverlay />
       </CallProvider>
     </InboxProvider>
+  )
+}
+
+function Suspended({ onSignOut }: { onSignOut: () => void }) {
+  return (
+    <div className="grid min-h-dvh place-items-center bg-ink px-6 text-center">
+      <div className="max-w-sm">
+        <p className="text-4xl">⛔</p>
+        <h1 className="h-display mt-4 text-4xl">Account suspended</h1>
+        <p className="mt-2 text-mist">Your dorcmeet account has been suspended after a review of reports. If you think this is a mistake, contact the dorcmeet team.</p>
+        <button className="btn-ghost mt-6" onClick={onSignOut}>Sign out</button>
+      </div>
+    </div>
   )
 }
 
@@ -83,6 +103,13 @@ export default function App() {
                 <Route path="/auth" element={<PublicOnly><Auth /></PublicOnly>} />
                 <Route element={<RequireAuth />}>
                   <Route path="/onboarding" element={<Onboarding />} />
+                  <Route path="/admin" element={<AdminShell />}>
+                    <Route index element={<AdminOverview />} />
+                    <Route path="reports" element={<AdminReports />} />
+                    <Route path="users" element={<AdminUsers />} />
+                    <Route path="hangouts" element={<AdminHangouts />} />
+                    <Route path="log" element={<AdminLog />} />
+                  </Route>
                   <Route path="/app" element={<RequireOnboarded />}>
                     <Route index element={<Discover />} />
                     <Route path="chats" element={<Chats />} />

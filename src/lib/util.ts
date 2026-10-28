@@ -26,6 +26,12 @@ export function timeAgo(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
+/** "5m ago", or "just now" when it's under a minute. */
+export function ago(iso: string) {
+  const t = timeAgo(iso)
+  return t === 'now' ? 'just now' : /^\d/.test(t) ? `${t} ago` : `on ${t}`
+}
+
 export function clockTime(iso: string) {
   return new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 }

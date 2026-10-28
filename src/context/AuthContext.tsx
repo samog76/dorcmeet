@@ -9,6 +9,8 @@ interface AuthState {
   loading: boolean
   /** true once we have looked for the profile of the current session */
   profileChecked: boolean
+  /** server-confirmed admin; every admin RPC re-checks this itself */
+  isAdmin: boolean
   refreshProfile: () => Promise<void>
   updateProfile: (patch: Partial<Profile>) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
@@ -21,15 +23,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
   const [profileChecked, setProfileChecked] = useState(false)
+  const [isAdmin, setIsAdmin] = useState(false)
 
   const loadProfile = useCallback(async (uid: string | undefined) => {
     if (!uid) {
       setProfile(null)
       setProfileChecked(false)
+      setIsAdmin(false)
       return
     }
-    const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle()
+    const [{ data }, { data: admin }] = await Promise.all([
+      supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
+      supabase.rpc('is_admin'),
+    ])
     setProfile((data as Profile) ?? null)
+    setIsAdmin(admin === true)
     setProfileChecked(true)
   }, [])
 
@@ -72,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const uid = session?.user.id
       if (!uid) return { error: 'Not signed in' }
       // strip server-managed columns
-      const { id: _i, verified: _v, created_at: _c, ...rest } = patch
+      const { id: _i, verified: _v, created_at: _c, suspended: _s, ...rest } = patch
       const { data, error } = await supabase.from('profiles').update(rest).eq('id', uid).select('*').single()
       if (error) return { error: error.message }
       setProfile(data as Profile)
@@ -87,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <Ctx.Provider value={{ session, profile, loading, profileChecked, refreshProfile, updateProfile, signOut }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ session, profile, loading, profileChecked, isAdmin, refreshProfile, updateProfile, signOut }}>{children}</Ctx.Provider>
   )
 }
 

@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase'
 import { acquireMatchChannel, type MatchChannel } from '../lib/channels'
 import type { Message } from '../lib/types'
 import { ICEBREAKERS, SPOTS } from '../lib/campus'
-import { clockTime, displayName, isOnline, timeAgo } from '../lib/util'
+import { ago, clockTime, displayName, isOnline } from '../lib/util'
 import { useAuth } from '../context/AuthContext'
 import { useInbox } from '../context/InboxContext'
 import { useCall } from '../context/CallContext'
@@ -177,7 +177,7 @@ export default function Chat() {
   }
 
   const name = discreet ? peer.alias || displayName(peer) : displayName(peer)
-  const status = peerTyping ? 'typing…' : peerHere ? 'in this chat' : isOnline(peer) ? 'online' : `active ${timeAgo(peer.last_seen)} ago`
+  const status = peerTyping ? 'typing…' : peerHere ? 'in this chat' : isOnline(peer) ? 'online' : `active ${ago(peer.last_seen)}`
   const lastMineRead = [...messages].reverse().find((m) => m.sender_id === me)
 
   return (

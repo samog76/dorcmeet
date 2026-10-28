@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Compass, EyeOff, MessageCircle, Sparkles, UsersRound, UserRound } from 'lucide-react'
+import { Compass, EyeOff, MessageCircle, ShieldCheck, Sparkles, UsersRound, UserRound } from 'lucide-react'
 import { NavLink, useLocation, useOutlet } from 'react-router-dom'
 import { useRef } from 'react'
 import { useAuth } from '../context/AuthContext'
@@ -18,7 +18,7 @@ const NAV = [
 ]
 
 export function AppShell() {
-  const { profile } = useAuth()
+  const { profile, isAdmin } = useAuth()
   const { unreadTotal, crushCount } = useInbox()
   const { hide } = useDiscreet()
   const location = useLocation()
@@ -59,6 +59,11 @@ export function AppShell() {
               )}
             </NavLink>
           ))}
+          {isAdmin && (
+            <NavLink to="/admin" className="mt-2 flex items-center gap-3 rounded-2xl px-4 py-3 font-semibold text-gold hover:bg-gold/10">
+              <ShieldCheck size={20} /> Admin
+            </NavLink>
+          )}
         </nav>
         {crushCount > 0 && (
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-8 rounded-3xl border border-gold/30 bg-gold/10 p-4">

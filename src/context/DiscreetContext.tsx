@@ -45,7 +45,8 @@ export function DiscreetProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !hidden && !(e.target as HTMLElement)?.closest?.('[role="dialog"]')) setHidden(true)
+      // Esc closes an open sheet/call first; only hide when nothing modal is on screen
+      if (e.key === 'Escape' && !hidden && !document.querySelector('[role="dialog"]')) setHidden(true)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

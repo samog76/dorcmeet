@@ -1,0 +1,100 @@
+import { supabase } from './supabase'
+
+/** Chart series colours validated for the dark surface (#181526): lightness band, CVD and contrast all pass. */
+export const SERIES = { amber: '#CF7A2A', iris: '#8576F5' }
+
+export interface Overview {
+  users: number
+  onboarded: number
+  active_24h: number
+  online_now: number
+  new_7d: number
+  suspended: number
+  matches: number
+  messages: number
+  messages_24h: number
+  hangouts_upcoming: number
+  open_reports: number
+  series: { day: string; signups: number; matches: number }[]
+  levels: { label: string; value: number }[]
+  intents: { label: string; value: number }[]
+  gender: { label: string; value: number }[]
+}
+
+export interface AdminUser {
+  id: string
+  email: string
+  first_name: string
+  alias: string
+  gender: string | null
+  level: number | null
+  faculty: string | null
+  department: string | null
+  hall: string | null
+  photo: string | null
+  verified: boolean
+  onboarded: boolean
+  suspended: boolean
+  is_admin: boolean
+  last_seen: string
+  created_at: string
+  reports_against: number
+  matches: number
+  total: number
+}
+
+export interface AdminReport {
+  id: string
+  reason: string
+  details: string
+  status: 'open' | 'dismissed' | 'actioned'
+  admin_note: string
+  created_at: string
+  resolved_at: string | null
+  reporter_id: string
+  reporter_name: string | null
+  reporter_email: string
+  reporter_photo: string | null
+  reported_id: string
+  reported_name: string | null
+  reported_email: string
+  reported_photo: string | null
+  reported_suspended: boolean
+  reports_against: number
+}
+
+export interface AdminAction {
+  id: string
+  admin_id: string | null
+  action: string
+  target_user: string | null
+  target_report: string | null
+  note: string
+  created_at: string
+}
+
+function unwrap<T>({ data, error }: { data: T | null; error: { message: string } | null }): T {
+  if (error) throw new Error(error.message)
+  return data as T
+}
+
+export const adminApi = {
+  overview: async () => unwrap<Overview>(await supabase.rpc('admin_overview')),
+  users: async (search: string, filter: string, offset = 0) =>
+    unwrap<AdminUser[]>(await supabase.rpc('admin_users', { p_search: search, p_filter: filter, p_limit: 50, p_offset: offset })),
+  reports: async (status: string) => unwrap<AdminReport[]>(await supabase.rpc('admin_reports', { p_status: status })),
+  setSuspended: async (target: string, value: boolean, note = '') =>
+    unwrap(await supabase.rpc('admin_set_suspended', { target, value, note })),
+  resolveReport: async (report: string, outcome: 'dismissed' | 'actioned', note = '') =>
+    unwrap(await supabase.rpc('admin_resolve_report', { report, outcome, note })),
+  grant: async (email: string) => unwrap(await supabase.rpc('admin_grant', { p_email: email })),
+}
+
+export const ACTION_LABELS: Record<string, string> = {
+  suspend: 'Suspended',
+  unsuspend: 'Restored',
+  report_dismissed: 'Dismissed report on',
+  report_actioned: 'Actioned report on',
+  grant_admin: 'Made admin',
+  remove_hangout: 'Removed hangout by',
+}
