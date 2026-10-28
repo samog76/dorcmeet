@@ -3,7 +3,8 @@
 //
 // Mail providers, tried in this order using whichever secrets are set:
 //   RESEND_API_KEY (+ optional MAIL_FROM)  -> Resend, from noreply@dorcmeet.com (free, 3,000/month)
-//   GMAIL_USER + GMAIL_APP_PASSWORD        -> Gmail SMTP (free, ~500/day)
+//   GMAIL_USER + GMAIL_APP_PASSWORD        -> Gmail SMTP (free, ~500/day), shown as noreply@dorcmeet.com
+//                                             once that is a verified "Send mail as" alias (GMAIL_FROM overrides)
 //   BREVO_API_KEY + MAIL_FROM              -> Brevo API (free, 300/day)
 // If one fails the next is tried, so a provider outage doesn't block sign-in.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4'
@@ -84,7 +85,10 @@ async function sendVia(p: Provider, to: string, subject: string, text: string, h
       connection: { hostname: 'smtp.gmail.com', port: 465, tls: true, auth: { username: user, password: Deno.env.get('GMAIL_APP_PASSWORD')!.replace(/\s+/g, '') } },
     })
     try {
-      await client.send({ from: `dorcmeet <${user}>`, to, subject, content: text, html })
+      // Gmail only honours this From if the address is a verified "Send mail as" alias of the account;
+      // otherwise it silently falls back to the Gmail address, so sending never breaks.
+      const from = Deno.env.get('GMAIL_FROM') || 'noreply@dorcmeet.com'
+      await client.send({ from: `dorcmeet <${from}>`, replyTo: `noreply <${from}>`, to, subject, content: text, html })
     } finally {
       await client.close()
     }
