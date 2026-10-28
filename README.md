@@ -1,5 +1,7 @@
 # dorcmeet
 
+Live at **https://dorcmeet.com**.
+
 Quietly meet people on campus — friends, study buddies, fellowship, and maybe something more. Built for Babcock University students.
 
 **Stack:** React 18 + TypeScript, Vite, Tailwind CSS, Framer Motion, Supabase (Postgres, Auth, Realtime, Storage), Leaflet/OpenStreetMap. Hosted on Vercel.
