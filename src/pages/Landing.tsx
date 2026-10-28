@@ -33,25 +33,25 @@ function PhoneMock() {
         {cards.map((c, i) => (
           <motion.div
             key={c.name}
-            className="absolute inset-3 top-12 rounded-[1.8rem] border border-line"
+            className="absolute inset-x-3 bottom-20 top-12 overflow-hidden rounded-[1.8rem] border border-line"
             style={{ background: `radial-gradient(120% 90% at 30% 15%, hsl(${c.hue} 75% 58%), hsl(${(c.hue + 50) % 360} 60% 18%) 75%)`, zIndex: 3 - i }}
             initial={{ y: 40 + i * 12, scale: 1 - i * 0.05, opacity: 0 }}
             animate={
               i === 0
-                ? { x: [0, 0, 260, 260, 0], rotate: [0, 0, 18, 18, 0], opacity: [1, 1, 0, 0, 1], y: i * 12, scale: 1 }
+                ? { x: [0, 0, 260, 0, 0], rotate: [0, 0, 18, 0, 0], opacity: [1, 1, 0, 0, 1], scale: [1, 1, 1, 0.94, 1], y: 0 }
                 : { y: i * 12, scale: 1 - i * 0.05, opacity: 1 }
             }
-            transition={i === 0 ? { duration: 5, times: [0, 0.45, 0.6, 0.85, 1], repeat: Infinity, delay: 1 } : { delay: 0.3 + i * 0.15 }}
+            transition={i === 0 ? { duration: 5, times: [0, 0.45, 0.6, 0.61, 1], repeat: Infinity, delay: 1 } : { delay: 0.3 + i * 0.15 }}
           >
-            <div className="absolute inset-x-0 top-[22%] text-center font-display text-[7rem] leading-none text-white/90">{c.name[0]}</div>
-            <div className="absolute inset-x-0 bottom-0 rounded-b-[1.8rem] bg-gradient-to-t from-black/85 to-transparent p-4 pt-16">
+            <div className={`absolute inset-x-0 top-[18%] text-center font-display text-[7rem] leading-none text-white/90 ${i === 0 ? '' : 'opacity-0'}`}>{c.name[0]}</div>
+            <div className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-4 pt-16 ${i === 0 ? '' : 'opacity-0'}`}>
               <p className="font-display text-3xl">{c.name}</p>
               <p className="text-xs text-white/70">{c.meta}</p>
               <span className="chip mt-2 bg-black/30 py-1 text-xs">{c.tag}</span>
             </div>
           </motion.div>
         ))}
-        <div className="absolute inset-x-0 bottom-4 z-10 flex justify-center gap-4">
+        <div className="absolute inset-x-0 bottom-4 z-10 flex items-center justify-center gap-4">
           {['✕', '🤫', '♥'].map((s, i) => (
             <motion.div
               key={s}
