@@ -1,9 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, BadgeCheck, Mail } from 'lucide-react'
+import { ArrowLeft, BadgeCheck, Link2, Mail } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { isBabcockEmail } from '../lib/util'
+import { signInWithPastedLink } from '../lib/authLink'
 import { Aurora } from '../components/Aurora'
 import { LogoMark, Wordmark } from '../components/Logo'
 
@@ -155,6 +156,7 @@ export default function Auth() {
                   </button>
                 </form>
                 <p className="mt-6 text-center text-sm text-mist">New or returning — it’s the same. We’ll create your account on first sign-in.</p>
+                <LinkSignIn />
               </motion.div>
             ) : (
               <motion.div key="code" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 30 }} transition={{ duration: 0.25 }}>
@@ -220,6 +222,7 @@ export default function Auth() {
                 <button className="btn-primary mt-4 w-full py-4 text-base" disabled={busy || code.some((d) => !d)} onClick={() => verify(code.join(''))}>
                   {busy ? 'Checking…' : 'Verify & continue'}
                 </button>
+                <LinkSignIn />
                 <p className="mt-6 text-center text-sm text-mist">
                   Didn’t get it?{' '}
                   {cooldown > 0 ? (
@@ -236,6 +239,67 @@ export default function Auth() {
           <p className="mt-auto pt-10 text-center text-xs text-mist/70">By continuing you agree to be kind, keep it respectful, and follow the Student Handbook.</p>
         </motion.div>
       </div>
+    </div>
+  )
+}
+
+/** Fallback for emails that contain a sign-in link rather than a code. */
+function LinkSignIn() {
+  const [open, setOpen] = useState(false)
+  const [link, setLink] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const submit = async (value = link) => {
+    if (!value.trim()) return
+    setBusy(true)
+    setError(null)
+    const err = await signInWithPastedLink(value)
+    setBusy(false)
+    if (err) setError(err)
+    // on success the auth listener routes into the app
+  }
+
+  return (
+    <div className="mt-6 rounded-3xl border border-line bg-white/[0.03] p-4">
+      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-3 text-left">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-iris/15 text-iris"><Link2 size={18} /></span>
+        <span className="text-sm">
+          <span className="block font-semibold">Got a link instead of a code?</span>
+          <span className="text-mist">Paste it here to sign in.</span>
+        </span>
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+            <p className="mt-4 text-xs leading-relaxed text-mist">
+              Long-press the link in the email → <span className="text-white">Copy link</span>, then paste below. If you already tapped it and saw a “can’t connect to localhost” page, copy that page’s address instead.
+            </p>
+            <textarea
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              onPaste={(e) => {
+                const v = e.clipboardData.getData('text')
+                if (v) {
+                  e.preventDefault()
+                  setLink(v)
+                  submit(v)
+                }
+              }}
+              rows={3}
+              placeholder="https://…"
+              className="input mt-3 resize-none break-all font-mono text-xs"
+              aria-label="Sign-in link"
+            />
+            <div className="mt-2">
+              <ErrorNote error={error} />
+            </div>
+            <button type="button" className="btn-ghost mt-3 w-full" disabled={busy || !link.trim()} onClick={() => submit()}>
+              {busy ? 'Signing in…' : 'Sign in with link'}
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
