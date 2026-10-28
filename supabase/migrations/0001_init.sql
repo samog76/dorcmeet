@@ -114,8 +114,17 @@ $$;
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
+  -- email signups send first_name; Google sends full_name / name
   insert into public.profiles (id, first_name, verified)
-  values (new.id, coalesce(new.raw_user_meta_data->>'first_name', ''), coalesce(new.email, '') ilike '%babcock.edu.ng');
+  values (
+    new.id,
+    left(coalesce(
+      nullif(new.raw_user_meta_data->>'first_name', ''),
+      split_part(coalesce(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name', ''), ' ', 1),
+      ''
+    ), 30),
+    coalesce(new.email, '') ilike '%babcock.edu.ng'
+  );
   return new;
 end $$;
 create trigger on_auth_user_created after insert on auth.users

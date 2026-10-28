@@ -13,7 +13,7 @@ Quietly meet people on campus — friends, study buddies, fellowship, and maybe 
 - **Hangouts** – public group meetups (study jams, food runs, fellowship).
 - **Discretion** – Quick Hide (double-tap logo / Esc) swaps to a fake study planner; Discreet mode disguises the tab and hides previews; photo blur until connected; aliases.
 - **Sabbath mode** – Discover rests from Friday to Saturday sunset by default.
-- **Verified badge** for `@babcock.edu.ng` emails; block & report everywhere.
+- **Sign in** with email or Google. **Verified badge** for `@babcock.edu.ng` emails (works with a Babcock Google account too); block & report everywhere.
 
 ## Develop
 ```bash
