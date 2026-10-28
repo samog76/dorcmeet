@@ -64,7 +64,7 @@ export function setHomeIcon(icon: HomeIcon) {
     /* storage unavailable */
   }
   const planner = icon === 'planner'
-  document.getElementById('dm-manifest')?.setAttribute('href', planner ? '/manifest-planner.webmanifest' : '/manifest.webmanifest')
+  document.getElementById('dm-manifest')?.setAttribute('href', planner ? '/manifest-planner.json' : '/manifest.json')
   document.getElementById('dm-touch-icon')?.setAttribute('href', planner ? '/icons/planner-apple-touch-icon.png' : '/apple-touch-icon.png')
   document.getElementById('dm-app-title')?.setAttribute('content', planner ? 'Planner' : 'dorcmeet')
 }

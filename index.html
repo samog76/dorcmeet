@@ -11,12 +11,12 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="dorcmeet" id="dm-app-title" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" id="dm-touch-icon" />
-    <link rel="manifest" href="/manifest.webmanifest" id="dm-manifest" />
+    <link rel="manifest" href="/manifest.json" id="dm-manifest" />
     <script>
       // pick the home-screen identity before the browser reads it: dorcmeet or the disguised "Planner"
       try {
         if (localStorage.getItem('dm.icon') === 'planner') {
-          document.getElementById('dm-manifest').href = '/manifest-planner.webmanifest'
+          document.getElementById('dm-manifest').href = '/manifest-planner.json'
           document.getElementById('dm-touch-icon').href = '/icons/planner-apple-touch-icon.png'
           document.getElementById('dm-app-title').content = 'Planner'
         }
