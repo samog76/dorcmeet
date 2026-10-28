@@ -1,9 +1,11 @@
 // dorcmeet sign-in codes: we generate and email our own 6-digit code, then mint a Supabase
 // session token with auth.admin.generateLink (which never sends an email itself).
 //
-// Mail provider, picked from whichever secrets are set:
-//   GMAIL_USER + GMAIL_APP_PASSWORD  -> Gmail SMTP (free, ~500/day)
-//   BREVO_API_KEY + MAIL_FROM        -> Brevo API (free, 300/day)
+// Mail providers, tried in this order using whichever secrets are set:
+//   RESEND_API_KEY (+ optional MAIL_FROM)  -> Resend, from codes@dorcmeet.com (free, 3,000/month)
+//   GMAIL_USER + GMAIL_APP_PASSWORD        -> Gmail SMTP (free, ~500/day)
+//   BREVO_API_KEY + MAIL_FROM              -> Brevo API (free, 300/day)
+// If one fails the next is tried, so a provider outage doesn't block sign-in.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4'
 import { SMTPClient } from 'https://deno.land/x/denomailer@1.6.0/mod.ts'
 
@@ -42,10 +44,14 @@ function newCode() {
   return n.toString().padStart(6, '0')
 }
 
-function provider(): 'gmail' | 'brevo' | null {
-  if (Deno.env.get('GMAIL_USER') && Deno.env.get('GMAIL_APP_PASSWORD')) return 'gmail'
-  if (Deno.env.get('BREVO_API_KEY') && Deno.env.get('MAIL_FROM')) return 'brevo'
-  return null
+type Provider = 'resend' | 'gmail' | 'brevo'
+
+function providers(): Provider[] {
+  const list: Provider[] = []
+  if (Deno.env.get('RESEND_API_KEY')) list.push('resend')
+  if (Deno.env.get('GMAIL_USER') && Deno.env.get('GMAIL_APP_PASSWORD')) list.push('gmail')
+  if (Deno.env.get('BREVO_API_KEY') && Deno.env.get('MAIL_FROM')) list.push('brevo')
+  return list
 }
 
 function emailHtml(code: string) {
@@ -60,11 +66,19 @@ function emailHtml(code: string) {
 </table></td></tr></table></body></html>`
 }
 
-async function sendMail(to: string, code: string) {
-  const subject = `${code} is your dorcmeet code`
-  const text = `Your dorcmeet sign-in code is ${code}. It expires in 10 minutes. If you didn't try to sign in, ignore this email.`
-  const html = emailHtml(code)
-  if (provider() === 'gmail') {
+async function sendVia(p: Provider, to: string, subject: string, text: string, html: string) {
+  if (p === 'resend') {
+    const from = Deno.env.get('MAIL_FROM') || 'codes@dorcmeet.com'
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'content-type': 'application/json' },
+      // unique ref id stops Gmail from collapsing consecutive code emails into one thread
+      body: JSON.stringify({ from: `dorcmeet <${from}>`, to: [to], subject, html, text, headers: { 'X-Entity-Ref-ID': crypto.randomUUID() } }),
+    })
+    if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`)
+    return
+  }
+  if (p === 'gmail') {
     const user = Deno.env.get('GMAIL_USER')!
     const client = new SMTPClient({
       connection: { hostname: 'smtp.gmail.com', port: 465, tls: true, auth: { username: user, password: Deno.env.get('GMAIL_APP_PASSWORD')!.replace(/\s+/g, '') } },
@@ -84,8 +98,25 @@ async function sendMail(to: string, code: string) {
   if (!res.ok) throw new Error(`Brevo ${res.status}: ${await res.text()}`)
 }
 
+async function sendMail(to: string, code: string) {
+  const subject = `${code} is your dorcmeet code`
+  const text = `Your dorcmeet sign-in code is ${code}. It expires in 10 minutes. If you didn't try to sign in, ignore this email.`
+  const html = emailHtml(code)
+  let lastError: unknown = new Error('no mail provider configured')
+  for (const p of providers()) {
+    try {
+      await sendVia(p, to, subject, text, html)
+      return p
+    } catch (e) {
+      console.error(`send via ${p} failed`, e)
+      lastError = e
+    }
+  }
+  throw lastError
+}
+
 async function handleSend(email: string) {
-  if (!provider()) return json(503, { error: 'not_configured' })
+  if (!providers().length) return json(503, { error: 'not_configured' })
   const now = Date.now()
   const { data: row } = await admin.from('email_codes').select('*').eq('email', email).maybeSingle()
   if (row && now - new Date(row.sent_at).getTime() < RESEND_AFTER_MS) {
@@ -149,7 +180,7 @@ Deno.serve(async (req) => {
   }
   const email = String(body.email ?? '').trim().toLowerCase()
   if (!BABCOCK.test(email)) return json(400, { error: 'not_babcock' })
-  if (body.action === 'status') return json(200, { configured: !!provider() })
+  if (body.action === 'status') return json(200, { configured: providers().length > 0, providers: providers() })
   if (body.action === 'send') return handleSend(email)
   if (body.action === 'verify') {
     const code = String(body.code ?? '').replace(/\D/g, '')

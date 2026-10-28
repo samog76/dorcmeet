@@ -33,7 +33,8 @@ Students sign in with their Babcock email and a 6-digit code that **we** generat
 
 Codes are stored hashed, expire after 10 minutes, allow 5 attempts, and each address can request 5 codes per hour.
 
-Mail is sent through whichever free provider has secrets set (Supabase → Edge Functions → Secrets):
+Mail is sent through whichever free providers have secrets set (Supabase → Edge Functions → Secrets), in this order, falling back to the next if one fails:
+- **Resend** – `RESEND_API_KEY`. Sends from `codes@dorcmeet.com` (override with `MAIL_FROM`). Needs dorcmeet.com verified in Resend. 3,000 emails a month.
 - **Gmail** – `GMAIL_USER` (your Gmail address) and `GMAIL_APP_PASSWORD` (a Google App Password). About 500 emails a day.
 - **Brevo** – `BREVO_API_KEY` and `MAIL_FROM` (a sender address verified in Brevo). 300 emails a day.
 
