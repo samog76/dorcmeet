@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { isBabcockEmail } from '../lib/util'
 import { signInWithPastedLink } from '../lib/authLink'
+import { sendEmailCode, verifyEmailCode } from '../lib/emailCode'
 import { Aurora } from '../components/Aurora'
 import { LogoMark, Wordmark } from '../components/Logo'
 
@@ -26,6 +27,8 @@ export default function Auth() {
   const [error, setError] = useState<string | null>(null)
   const [cooldown, setCooldown] = useState(0)
   const [shake, setShake] = useState(0)
+  // 'own' = our edge function emails the code; 'supabase' = fallback while no mail sender is connected
+  const [via, setVia] = useState<'own' | 'supabase'>('own')
   const boxes = useRef<(HTMLInputElement | null)[]>([])
   const clean = email.trim().toLowerCase()
   const valid = isBabcockEmail(clean)
@@ -44,12 +47,23 @@ export default function Auth() {
     }
     setError(null)
     setBusy(true)
-    const { error } = await supabase.auth.signInWithOtp({ email: clean, options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/app` } })
-    setBusy(false)
-    if (error) {
-      setError(friendly(error.message))
+    const sent = await sendEmailCode(clean)
+    if (sent.ok) {
+      setVia('own')
+    } else if (sent.fallback) {
+      const { error } = await supabase.auth.signInWithOtp({ email: clean, options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/app` } })
+      if (error) {
+        setBusy(false)
+        setError(friendly(error.message))
+        return
+      }
+      setVia('supabase')
+    } else {
+      setBusy(false)
+      setError(sent.message)
       return
     }
+    setBusy(false)
     setStep('code')
     setCode(Array(CODE_LENGTH).fill(''))
     setCooldown(RESEND_AFTER)
@@ -59,10 +73,13 @@ export default function Auth() {
   const verify = async (digits: string) => {
     setBusy(true)
     setError(null)
-    const { error } = await supabase.auth.verifyOtp({ email: clean, token: digits, type: 'email' })
+    const failure =
+      via === 'own'
+        ? await verifyEmailCode(clean, digits)
+        : await supabase.auth.verifyOtp({ email: clean, token: digits, type: 'email' }).then(({ error }) => (error ? friendly(error.message) : null))
     setBusy(false)
-    if (error) {
-      setError(friendly(error.message))
+    if (failure) {
+      setError(failure)
       setShake((s) => s + 1)
       setCode(Array(CODE_LENGTH).fill(''))
       boxes.current[0]?.focus()
@@ -156,7 +173,6 @@ export default function Auth() {
                   </button>
                 </form>
                 <p className="mt-6 text-center text-sm text-mist">New or returning — it’s the same. We’ll create your account on first sign-in.</p>
-                <LinkSignIn />
               </motion.div>
             ) : (
               <motion.div key="code" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 30 }} transition={{ duration: 0.25 }}>
@@ -222,7 +238,7 @@ export default function Auth() {
                 <button className="btn-primary mt-4 w-full py-4 text-base" disabled={busy || code.some((d) => !d)} onClick={() => verify(code.join(''))}>
                   {busy ? 'Checking…' : 'Verify & continue'}
                 </button>
-                <LinkSignIn />
+                {via === 'supabase' && <LinkSignIn />}
                 <p className="mt-6 text-center text-sm text-mist">
                   Didn’t get it?{' '}
                   {cooldown > 0 ? (

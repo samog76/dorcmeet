@@ -26,8 +26,16 @@ npm run dev
 `.env` holds the public Supabase URL and anon key (protected by Row Level Security).
 Optional for calls behind strict NATs: `VITE_TURN_URL`, `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL`.
 
-## Auth email setup
-In Supabase → Authentication → Emails, make the **Magic Link** and **Confirm signup** templates include `{{ .Token }}` so students receive a code. Configure custom SMTP so codes reach non-team addresses.
+## Sign-in codes
+Students sign in with their Babcock email and a 6-digit code that **we** generate and email, via the `email-code` edge function (`supabase/functions/email-code`). Supabase's own auth emails, templates and redirect URLs are not involved: after the code checks out, the function mints a one-time token with `auth.admin.generateLink` (which sends nothing) and the app exchanges it for a session.
+
+Codes are stored hashed, expire after 10 minutes, allow 5 attempts, and each address can request 5 codes per hour.
+
+Mail is sent through whichever free provider has secrets set (Supabase → Edge Functions → Secrets):
+- **Gmail** – `GMAIL_USER` (your Gmail address) and `GMAIL_APP_PASSWORD` (a Google App Password). About 500 emails a day.
+- **Brevo** – `BREVO_API_KEY` and `MAIL_FROM` (a sender address verified in Brevo). 300 emails a day.
+
+Until one is set, the app falls back to Supabase's built-in OTP email.
 
 ## Database
 Schema, RLS policies, RPCs, realtime channel policies and the storage bucket live in `supabase/migrations/`.
