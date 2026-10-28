@@ -22,13 +22,14 @@ const MESSAGES: Record<string, string> = {
   network: 'Can’t reach dorcmeet. Check your connection.',
 }
 
-export type SendResult = { ok: true } | { ok: false; fallback: true } | { ok: false; fallback?: false; message: string }
+export type SendResult = { ok: true; retryIn?: number } | { ok: false; fallback: true } | { ok: false; fallback?: false; message: string }
 
 export async function sendEmailCode(email: string): Promise<SendResult> {
   const r = await call({ action: 'send', email })
   if (!r.error) return { ok: true }
   if (r.error === 'not_configured') return { ok: false, fallback: true }
-  if (r.error === 'wait') return { ok: false, message: `Please wait ${r.extra?.retry_in ?? 60}s before asking for another code.` }
+  // a code went out moments ago: let them enter that one instead of blocking
+  if (r.error === 'wait') return { ok: true, retryIn: Number(r.extra?.retry_in ?? 60) }
   return { ok: false, message: MESSAGES[r.error] ?? 'Something went wrong. Try again.' }
 }
 

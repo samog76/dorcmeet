@@ -66,7 +66,7 @@ export default function Auth() {
     setBusy(false)
     setStep('code')
     setCode(Array(CODE_LENGTH).fill(''))
-    setCooldown(RESEND_AFTER)
+    setCooldown(sent.ok && sent.retryIn ? sent.retryIn : RESEND_AFTER)
     setTimeout(() => boxes.current[0]?.focus(), 350)
   }
 
