@@ -244,16 +244,16 @@ export default function Find() {
       </div>
 
       {sharing && (
-        <div className="relative z-20 flex items-center justify-center gap-3 px-4 pb-[calc(var(--safe-bottom)+20px)] pt-3">
+        <div className="relative z-20 flex items-center justify-center gap-2 px-4 pb-[calc(var(--safe-bottom)+20px)] pt-3">
           {heading === null && (
-            <button className="btn-ghost" onClick={requestHeading}>
-              <Compass size={18} /> Compass
+            <button className="btn-ghost px-4" onClick={requestHeading} aria-label="Enable compass">
+              <Compass size={18} /> <span className="hidden sm:inline">Compass</span>
             </button>
           )}
-          <motion.button whileTap={{ scale: 0.92 }} className="btn-primary" onClick={() => chan.current?.send('flash')}>
+          <motion.button whileTap={{ scale: 0.92 }} className="btn-primary whitespace-nowrap" onClick={() => chan.current?.send('flash')}>
             <Zap size={18} /> Flash their screen
           </motion.button>
-          <button className="btn-ghost" onClick={() => setSharing(false)}>Stop</button>
+          <button className="btn-ghost px-4" onClick={() => setSharing(false)}>Stop</button>
         </div>
       )}
     </div>

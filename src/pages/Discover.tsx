@@ -18,7 +18,7 @@ import { Spinner } from '../components/Spinner'
 
 export default function Discover() {
   const { profile } = useAuth()
-  const { refresh } = useInbox()
+  const { refresh, ownMatches } = useInbox()
   const toast = useToast()
   const navigate = useNavigate()
   const [intent, setIntent] = useState<Intent | null>(null)
@@ -74,6 +74,7 @@ export default function Discover() {
     }
     if (dir === 'crush' && !data?.matched) toast('Crush saved. They’ll never know — unless it’s mutual 🤫', 'success')
     if (data?.matched) {
+      ownMatches.current.add(data.match_id)
       setCelebrate({ peer: p, matchId: data.match_id, crush: !!data.crush })
       refresh()
     }

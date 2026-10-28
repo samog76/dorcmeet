@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { Compass, EyeOff, MessageCircle, Sparkles, UsersRound, UserRound } from 'lucide-react'
 import { NavLink, useLocation, useOutlet } from 'react-router-dom'
 import { useRef } from 'react'
@@ -103,18 +103,16 @@ export function AppShell() {
         )}
 
         <main className={`relative flex-1 ${immersive ? '' : 'pb-[calc(var(--safe-bottom)+96px)] lg:pb-8'}`}>
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.div
-              key={location.pathname}
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className="h-full"
-            >
-              {outlet}
-            </motion.div>
-          </AnimatePresence>
+          {/* enter-only transition: exit animations kept the old page mounted under the new one */}
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+            className="h-full"
+          >
+            {outlet}
+          </motion.div>
         </main>
 
         {/* mobile bottom nav */}

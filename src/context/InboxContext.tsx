@@ -17,6 +17,8 @@ interface InboxState {
   onMessage: (cb: MessageListener) => () => void
   markRead: (matchId: string) => void
   activeMatch: React.MutableRefObject<string | null>
+  /** matches this device just created by swiping (it shows its own celebration) */
+  ownMatches: React.MutableRefObject<Set<string>>
 }
 
 const Ctx = createContext<InboxState | null>(null)
@@ -31,6 +33,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   const [crushCount, setCrushCount] = useState(0)
   const listeners = useRef(new Set<MessageListener>())
   const activeMatch = useRef<string | null>(null)
+  const ownMatches = useRef(new Set<string>())
   const matchesRef = useRef(matches)
   matchesRef.current = matches
 
@@ -97,9 +100,13 @@ export function InboxProvider({ children }: { children: ReactNode }) {
           if (navigator.vibrate) navigator.vibrate(30)
         }
       })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'matches' }, () => {
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'matches' }, (p) => {
         refresh()
-        toast(discreet ? 'Planner synced' : 'You have a new connection ✨', 'success')
+        const id = (p.new as Match).id
+        // the swipe RPC usually returns before this event; give it a moment before deciding
+        setTimeout(() => {
+          if (!ownMatches.current.has(id)) toast(discreet ? 'Planner synced' : 'You have a new connection ✨', 'success')
+        }, 800)
       })
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'matches' }, () => refresh())
       .subscribe()
@@ -123,7 +130,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   const unreadTotal = useMemo(() => matches.reduce((n, m) => n + m.unread, 0), [matches])
 
   return (
-    <Ctx.Provider value={{ matches, loading, unreadTotal, crushCount, refresh, onMessage, markRead, activeMatch }}>
+    <Ctx.Provider value={{ matches, loading, unreadTotal, crushCount, refresh, onMessage, markRead, activeMatch, ownMatches }}>
       {children}
     </Ctx.Provider>
   )
