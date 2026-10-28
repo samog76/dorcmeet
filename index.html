@@ -7,8 +7,21 @@
     <meta name="theme-color" content="#0B0A12" />
     <meta name="description" content="dorcmeet — quietly meet the people on your campus. Friends, study buddies, fellowship, and maybe something more." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="dorcmeet" id="dm-app-title" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" id="dm-touch-icon" />
+    <link rel="manifest" href="/manifest.webmanifest" id="dm-manifest" />
+    <script>
+      // pick the home-screen identity before the browser reads it: dorcmeet or the disguised "Planner"
+      try {
+        if (localStorage.getItem('dm.icon') === 'planner') {
+          document.getElementById('dm-manifest').href = '/manifest-planner.webmanifest'
+          document.getElementById('dm-touch-icon').href = '/icons/planner-apple-touch-icon.png'
+          document.getElementById('dm-app-title').content = 'Planner'
+        }
+      } catch (e) {}
+    </script>
     <link rel="canonical" href="https://dorcmeet.com/" />
     <meta property="og:site_name" content="dorcmeet" />
     <meta property="og:title" content="dorcmeet — meet people, quietly" />

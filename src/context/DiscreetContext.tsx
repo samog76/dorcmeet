@@ -24,7 +24,8 @@ function read(): boolean {
  * Quick Hide swaps the whole UI for a plain study planner until it is unlocked.
  */
 export function DiscreetProvider({ children }: { children: ReactNode }) {
-  const [hidden, setHidden] = useState(false)
+  // launched from the disguised "Planner" home-screen icon: open straight into the planner
+  const [hidden, setHidden] = useState(() => new URLSearchParams(window.location.search).get('disguise') === '1')
   const [discreet, setDiscreetState] = useState(read)
 
   const setDiscreet = useCallback((v: boolean) => {

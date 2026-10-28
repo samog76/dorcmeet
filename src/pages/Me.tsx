@@ -1,5 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { BadgeCheck, Crown, LogOut, Save, ShieldCheck } from 'lucide-react'
+import { BadgeCheck, Crown, LogOut, Save, ShieldCheck, Smartphone } from 'lucide-react'
+import { InstallSheet } from '../components/InstallSheet'
+import { useInstallState } from '../hooks/useInstallState'
 import { isPlus } from '../lib/plus'
 import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
@@ -27,6 +29,8 @@ export default function Me() {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Preview')
   const [d, setD] = useState<Draft | null>(null)
   const [busy, setBusy] = useState(false)
+  const [installOpen, setInstallOpen] = useState(false)
+  const { standalone } = useInstallState()
 
   useEffect(() => {
     if (profile && !d) setD({ ...profile })
@@ -153,6 +157,15 @@ export default function Me() {
                 )}
                 <SettingRow title="Sabbath mode" body="Pause Discover from Friday sunset to Saturday sunset." checked={profile.sabbath_mode} onChange={(v) => toggle({ sabbath_mode: v })} />
               </div>
+              <button onClick={() => setInstallOpen(true)} className="card flex w-full items-center gap-4 p-5 text-left hover:bg-white/[0.04]">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-iris/15 text-iris"><Smartphone size={20} /></span>
+                <span className="flex-1">
+                  <span className="block font-semibold">{standalone ? 'App installed' : 'Add to Home Screen'}</span>
+                  <span className="text-sm text-mist">{standalone ? 'You’re using the dorcmeet app.' : 'Use dorcmeet like an app — choose the real or a disguised icon.'}</span>
+                </span>
+                <span className="text-iris">→</span>
+              </button>
+              <InstallSheet open={installOpen} onClose={() => setInstallOpen(false)} />
               <div className="card p-5">
                 <p className="font-semibold">Quick Hide</p>
                 <p className="mt-1 text-sm text-mist">

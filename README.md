@@ -17,6 +17,9 @@ Quietly meet people on campus — friends, study buddies, fellowship, and maybe 
 - **Sabbath mode** – Discover rests from Friday to Saturday sunset by default.
 - **Babcock-only sign-in** with a 6-digit email code (no passwords). Non-`babcock.edu.ng` addresses are rejected in the UI and by a database trigger. Block & report everywhere.
 
+## Install as an app
+dorcmeet is a Progressive Web App: Android/Chrome gets a one-tap **Install** prompt, iPhone users get Share → Add to Home Screen steps (Me → Settings, plus a dismissible banner). Students can pick the real icon or a disguised **Planner** icon that launches straight into the decoy study planner. A service worker (`public/sw.js`) caches the app shell for instant repeat loads and an offline screen; Supabase traffic is never cached.
+
 ## dorcmeet Plus
 Weekly (₦500) or monthly (₦1,500) one-off payments through Paystack — no auto-renew; time stacks. Plans live in the `plans` table, so prices can change without a deploy.
 

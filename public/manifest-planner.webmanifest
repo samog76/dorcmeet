@@ -1,0 +1,16 @@
+{
+  "id": "/app",
+  "name": "Planner",
+  "short_name": "Planner",
+  "description": "Study planner",
+  "start_url": "/app?source=homescreen&disguise=1",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F6F3EC",
+  "theme_color": "#F6F3EC",
+  "icons": [
+    { "src": "/icons/planner-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/planner-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

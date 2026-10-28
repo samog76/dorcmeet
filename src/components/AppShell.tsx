@@ -9,6 +9,9 @@ import { useDiscreet } from '../context/DiscreetContext'
 import { Avatar } from './Avatar'
 import { LogoMark, Wordmark } from './Logo'
 import { Aurora } from './Aurora'
+import { InstallBanner } from './InstallSheet'
+import { WifiOff } from 'lucide-react'
+import { useEffect, useState } from 'react'
 
 const NAV = [
   { to: '/app', label: 'Discover', icon: Compass, end: true },
@@ -26,6 +29,17 @@ export function AppShell() {
   const outlet = useOutlet()
   const lastTap = useRef(0)
   const immersive = /^\/app\/(chat|find)\//.test(location.pathname)
+  const [online, setOnline] = useState(navigator.onLine)
+  useEffect(() => {
+    const up = () => setOnline(true)
+    const down = () => setOnline(false)
+    window.addEventListener('online', up)
+    window.addEventListener('offline', down)
+    return () => {
+      window.removeEventListener('online', up)
+      window.removeEventListener('offline', down)
+    }
+  }, [])
 
   const logoTap = () => {
     const now = Date.now()
@@ -128,6 +142,13 @@ export function AppShell() {
             {outlet}
           </motion.div>
         </main>
+
+        {!online && (
+          <div className="fixed inset-x-0 top-[calc(var(--safe-top)+8px)] z-[70] flex justify-center px-4">
+            <span className="chip border-gold/40 bg-night/95 text-gold shadow-card"><WifiOff size={14} /> You’re offline — reconnecting…</span>
+          </div>
+        )}
+        {!immersive && <InstallBanner />}
 
         {/* mobile bottom nav */}
         {!immersive && (
