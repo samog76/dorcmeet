@@ -139,6 +139,20 @@ insert into public.profiles (id, verified)
 select id, true from auth.users
 on conflict (id) do nothing;
 
+-- users can't change server-managed profile columns
+create or replace function public.protect_profile_columns()
+returns trigger language plpgsql as $$
+begin
+  if current_user in ('authenticated', 'anon') then
+    new.id := old.id;
+    new.verified := old.verified;
+    new.created_at := old.created_at;
+  end if;
+  return new;
+end $$;
+create trigger protect_profile_columns before update on public.profiles
+  for each row execute function public.protect_profile_columns();
+
 -- bump match on new message
 create or replace function public.touch_match()
 returns trigger language plpgsql security definer set search_path = public as $$
@@ -228,7 +242,6 @@ declare me uuid := auth.uid();
 begin
   if me is null or me = target then return; end if;
   insert into blocks (blocker, blocked) values (me, target) on conflict do nothing;
-  delete from matches where user_a = least(me,target) and user_b = greatest(me,target);
   if reason is not null then
     insert into reports (reporter, reported, reason) values (me, target, reason);
   end if;
@@ -283,23 +296,6 @@ create policy "join hangouts" on public.hangout_members for insert to authentica
   with check (user_id = (select auth.uid()));
 create policy "leave hangouts" on public.hangout_members for delete to authenticated
   using (user_id = (select auth.uid()));
-
--- protect server-managed profile columns (verified is set only by the signup trigger)
-revoke update on public.profiles from authenticated, anon;
-grant update (first_name, alias, bio, gender, interested_in, birth_year, level, faculty, department, hall,
-  intents, interests, prompts, photos, blur_photos, sabbath_mode, onboarded, last_seen)
-  on public.profiles to authenticated;
-
-revoke execute on function public.swipe(uuid, text) from anon, public;
-revoke execute on function public.discover(text, int) from anon, public;
-revoke execute on function public.crush_count() from anon, public;
-revoke execute on function public.mark_read(uuid) from anon, public;
-revoke execute on function public.block_user(uuid, text) from anon, public;
-grant execute on function public.swipe(uuid, text) to authenticated;
-grant execute on function public.discover(text, int) to authenticated;
-grant execute on function public.crush_count() to authenticated;
-grant execute on function public.mark_read(uuid) to authenticated;
-grant execute on function public.block_user(uuid, text) to authenticated;
 
 -- ============ REALTIME ============
 alter publication supabase_realtime add table public.messages, public.matches;

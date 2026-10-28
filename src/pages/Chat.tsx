@@ -158,7 +158,9 @@ export default function Chat() {
 
   const block = async (reason: string) => {
     if (!peer) return
+    // block first so they can't re-match, then remove the match (allowed by the unmatch policy)
     await supabase.rpc('block_user', { target: peer.id, reason })
+    await supabase.from('matches').delete().eq('id', matchId)
     toast('Blocked and reported. Thank you for keeping dorcmeet safe.', 'success')
     await refresh()
     navigate('/app/chats', { replace: true })
