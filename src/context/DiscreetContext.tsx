@@ -1,0 +1,65 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+
+interface DiscreetState {
+  hidden: boolean
+  hide: () => void
+  reveal: () => void
+  discreet: boolean
+  setDiscreet: (v: boolean) => void
+}
+
+const Ctx = createContext<DiscreetState | null>(null)
+const KEY = 'dm.discreet'
+
+function read(): boolean {
+  try {
+    return localStorage.getItem(KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Discreet mode disguises the tab (title + icon) and hides message previews.
+ * Quick Hide swaps the whole UI for a plain study planner until it is unlocked.
+ */
+export function DiscreetProvider({ children }: { children: ReactNode }) {
+  const [hidden, setHidden] = useState(false)
+  const [discreet, setDiscreetState] = useState(read)
+
+  const setDiscreet = useCallback((v: boolean) => {
+    setDiscreetState(v)
+    try {
+      localStorage.setItem(KEY, v ? '1' : '0')
+    } catch {
+      /* storage unavailable */
+    }
+  }, [])
+
+  useEffect(() => {
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    const disguise = discreet || hidden
+    document.title = disguise ? 'Study Planner' : 'dorcmeet'
+    if (icon) icon.href = disguise ? '/notes.svg' : '/icon.svg'
+  }, [discreet, hidden])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !hidden && !(e.target as HTMLElement)?.closest?.('[role="dialog"]')) setHidden(true)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [hidden])
+
+  return (
+    <Ctx.Provider value={{ hidden, hide: () => setHidden(true), reveal: () => setHidden(false), discreet, setDiscreet }}>
+      {children}
+    </Ctx.Provider>
+  )
+}
+
+export function useDiscreet() {
+  const v = useContext(Ctx)
+  if (!v) throw new Error('useDiscreet outside provider')
+  return v
+}

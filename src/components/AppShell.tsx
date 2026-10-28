@@ -1,0 +1,150 @@
+import { AnimatePresence, motion } from 'framer-motion'
+import { Compass, EyeOff, MessageCircle, Sparkles, UsersRound, UserRound } from 'lucide-react'
+import { NavLink, useLocation, useOutlet } from 'react-router-dom'
+import { useRef } from 'react'
+import { useAuth } from '../context/AuthContext'
+import { useInbox } from '../context/InboxContext'
+import { useDiscreet } from '../context/DiscreetContext'
+import { Avatar } from './Avatar'
+import { LogoMark, Wordmark } from './Logo'
+import { Aurora } from './Aurora'
+
+const NAV = [
+  { to: '/app', label: 'Discover', icon: Compass, end: true },
+  { to: '/app/chats', label: 'Chats', icon: MessageCircle },
+  { to: '/app/hangouts', label: 'Hangouts', icon: UsersRound },
+  { to: '/app/guide', label: 'Guide', icon: Sparkles },
+  { to: '/app/me', label: 'Me', icon: UserRound },
+]
+
+export function AppShell() {
+  const { profile } = useAuth()
+  const { unreadTotal, crushCount } = useInbox()
+  const { hide } = useDiscreet()
+  const location = useLocation()
+  const outlet = useOutlet()
+  const lastTap = useRef(0)
+  const immersive = /^\/app\/(chat|find)\//.test(location.pathname)
+
+  const logoTap = () => {
+    const now = Date.now()
+    if (now - lastTap.current < 350) hide()
+    lastTap.current = now
+  }
+
+  return (
+    <div className="noise relative flex min-h-dvh bg-ink">
+      <Aurora intensity={0.6} />
+
+      {/* desktop sidebar */}
+      <aside className="sticky top-0 z-20 hidden h-dvh w-72 shrink-0 flex-col border-r border-line bg-night/60 px-5 py-6 backdrop-blur-xl lg:flex">
+        <button onClick={logoTap} className="flex items-center gap-2.5 px-2" aria-label="dorcmeet (double-tap to hide)">
+          <LogoMark size={34} />
+          <Wordmark />
+        </button>
+        <nav className="mt-10 flex flex-col gap-1">
+          {NAV.map(({ to, label, icon: Icon, end }) => (
+            <NavLink key={to} to={to} end={end} className="relative">
+              {({ isActive }) => (
+                <div className={`relative flex items-center gap-3 rounded-2xl px-4 py-3 font-semibold transition ${isActive ? 'text-white' : 'text-mist hover:text-white'}`}>
+                  {isActive && (
+                    <motion.span layoutId="side-pill" className="absolute inset-0 rounded-2xl border border-line bg-white/[0.07]" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />
+                  )}
+                  <Icon size={20} className="relative" />
+                  <span className="relative">{label}</span>
+                  {label === 'Chats' && unreadTotal > 0 && (
+                    <span className="relative ml-auto rounded-full bg-ember px-2 py-0.5 text-xs text-ink">{unreadTotal}</span>
+                  )}
+                </div>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+        {crushCount > 0 && (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-8 rounded-3xl border border-gold/30 bg-gold/10 p-4">
+            <p className="text-2xl">🤫</p>
+            <p className="mt-1 text-sm font-semibold text-gold">
+              {crushCount} {crushCount === 1 ? 'person has' : 'people have'} a secret crush on you
+            </p>
+            <p className="mt-1 text-xs text-mist">Crush them back to find out who.</p>
+          </motion.div>
+        )}
+        <div className="mt-auto flex items-center gap-3 rounded-2xl border border-line bg-white/[0.03] p-3">
+          {profile && <Avatar profile={profile} size={40} />}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">{profile?.first_name || 'You'}</p>
+            <p className="truncate text-xs text-mist">{profile?.alias}</p>
+          </div>
+          <button onClick={hide} className="grid h-9 w-9 place-items-center rounded-xl text-mist hover:bg-white/5 hover:text-white" title="Quick hide (Esc)" aria-label="Quick hide">
+            <EyeOff size={18} />
+          </button>
+        </div>
+      </aside>
+
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        {/* mobile top bar */}
+        {!immersive && (
+          <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-ink/70 px-4 pb-3 pt-[calc(var(--safe-top)+12px)] backdrop-blur-xl lg:hidden">
+            <button onClick={logoTap} className="flex items-center gap-2" aria-label="dorcmeet (double-tap to hide)">
+              <LogoMark size={28} />
+              <Wordmark className="text-2xl" />
+            </button>
+            <div className="flex items-center gap-2">
+              {crushCount > 0 && (
+                <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="chip border-gold/30 bg-gold/10 py-1 text-xs text-gold">
+                  🤫 {crushCount}
+                </motion.span>
+              )}
+              <button onClick={hide} className="grid h-10 w-10 place-items-center rounded-full bg-white/5 text-mist active:scale-95" aria-label="Quick hide">
+                <EyeOff size={18} />
+              </button>
+            </div>
+          </header>
+        )}
+
+        <main className={`relative flex-1 ${immersive ? '' : 'pb-[calc(var(--safe-bottom)+96px)] lg:pb-8'}`}>
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="h-full"
+            >
+              {outlet}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+
+        {/* mobile bottom nav */}
+        {!immersive && (
+          <nav className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(var(--safe-bottom)+10px)] lg:hidden">
+            <div className="glass mx-auto flex max-w-md items-center justify-between rounded-[1.75rem] bg-night/80 px-2 py-2 shadow-card">
+              {NAV.map(({ to, label, icon: Icon, end }) => (
+                <NavLink key={to} to={to} end={end} className="relative flex-1" aria-label={label}>
+                  {({ isActive }) => (
+                    <div className="relative flex flex-col items-center gap-0.5 py-2">
+                      {isActive && (
+                        <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-2xl bg-white/[0.08]" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />
+                      )}
+                      <motion.div animate={{ y: isActive ? -1 : 0, scale: isActive ? 1.08 : 1 }} className="relative">
+                        <Icon size={21} className={isActive ? 'text-gold' : 'text-mist'} />
+                        {label === 'Chats' && unreadTotal > 0 && (
+                          <span className="absolute -right-2 -top-1.5 min-w-[18px] rounded-full bg-ember px-1 text-center text-[10px] font-bold leading-[18px] text-ink">
+                            {unreadTotal > 9 ? '9+' : unreadTotal}
+                          </span>
+                        )}
+                      </motion.div>
+                      <span className={`relative text-[10px] font-semibold ${isActive ? 'text-white' : 'text-mist'}`}>{label}</span>
+                    </div>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          </nav>
+        )}
+      </div>
+    </div>
+  )
+}

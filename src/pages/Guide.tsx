@@ -1,0 +1,72 @@
+import { motion } from 'framer-motion'
+import { MapPin } from 'lucide-react'
+import { lazy, Suspense } from 'react'
+import { CAMPUS_TIPS, ICEBREAKERS, SPOTS } from '../lib/campus'
+import { isSabbath } from '../lib/sabbath'
+import { Spinner } from '../components/Spinner'
+
+const FindMap = lazy(() => import('../components/FindMap'))
+
+export default function Guide() {
+  const sabbath = isSabbath()
+  const today = ICEBREAKERS[new Date().getDate() % ICEBREAKERS.length]
+  return (
+    <div className="mx-auto max-w-4xl px-4 pt-4 lg:pt-8">
+      <h1 className="h-display text-4xl">Campus guide</h1>
+      <p className="text-sm text-mist">Meeting people at Babcock — the subtle, sensible way.</p>
+
+      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="card relative overflow-hidden p-5">
+          <div className="absolute inset-0 bg-gradient-to-br from-gold/15 to-transparent" />
+          <p className="label relative text-gold">Icebreaker of the day</p>
+          <p className="h-display relative text-3xl leading-tight">{today}</p>
+        </motion.div>
+        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="card relative overflow-hidden p-5">
+          <div className="absolute inset-0 bg-gradient-to-br from-iris/15 to-transparent" />
+          <p className="label relative text-iris">Right now</p>
+          <p className="h-display relative text-3xl leading-tight">{sabbath ? 'Happy Sabbath 🕯️' : 'Regular campus hours'}</p>
+          <p className="relative mt-1 text-sm text-mist">{sabbath ? 'Discover rests until Saturday sunset. A good day for real-life conversations.' : 'Sabbath begins Friday at sunset.'}</p>
+        </motion.div>
+      </div>
+
+      <h2 className="h-display mt-10 text-3xl">Good to know</h2>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {CAMPUS_TIPS.map((t, i) => (
+          <motion.div key={t.title} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: (i % 3) * 0.06 }} whileHover={{ y: -4 }} className="card p-5">
+            <span className="text-3xl">{t.emoji}</span>
+            <h3 className="mt-3 font-semibold">{t.title}</h3>
+            <p className="mt-1 text-sm leading-relaxed text-mist">{t.body}</p>
+          </motion.div>
+        ))}
+      </div>
+
+      <h2 className="h-display mt-10 text-3xl">Safe meet spots</h2>
+      <p className="text-sm text-mist">Busy, public, and completely normal places to be seen with a coursemate.</p>
+      <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+        <ul className="space-y-2">
+          {SPOTS.map((s, i) => (
+            <motion.li key={s.id} initial={{ opacity: 0, x: -10 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.04 }} className="card flex items-center gap-4 p-4">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/[0.05] text-xl">{s.emoji}</span>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{s.name}</p>
+                <p className="text-sm text-mist">{s.hint}</p>
+              </div>
+              <a href={`https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lng}#map=19/${s.lat}/${s.lng}`} target="_blank" rel="noreferrer" className="grid h-9 w-9 place-items-center rounded-full text-mist hover:bg-white/5 hover:text-gold" aria-label={`Open ${s.name} in map`}>
+                <MapPin size={18} />
+              </a>
+            </motion.li>
+          ))}
+        </ul>
+        <div className="card h-80 overflow-hidden lg:h-auto lg:min-h-[420px]">
+          <Suspense fallback={<Spinner />}>
+            <FindMap me={null} peer={null} peerName="" />
+          </Suspense>
+        </div>
+      </div>
+
+      <p className="mt-10 pb-6 text-center text-xs text-mist/70">
+        dorcmeet is an independent student project, not affiliated with Babcock University. The Student Handbook still applies — be wise, be kind.
+      </p>
+    </div>
+  )
+}

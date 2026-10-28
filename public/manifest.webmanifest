@@ -1,0 +1,9 @@
+{
+  "name": "dorcmeet",
+  "short_name": "dorcmeet",
+  "start_url": "/app",
+  "display": "standalone",
+  "background_color": "#0B0A12",
+  "theme_color": "#0B0A12",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
