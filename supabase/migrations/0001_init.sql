@@ -141,7 +141,7 @@ on conflict (id) do nothing;
 
 -- users can't change server-managed profile columns
 create or replace function public.protect_profile_columns()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql set search_path = public as $$
 begin
   if current_user in ('authenticated', 'anon') then
     new.id := old.id;
@@ -296,6 +296,28 @@ create policy "join hangouts" on public.hangout_members for insert to authentica
   with check (user_id = (select auth.uid()));
 create policy "leave hangouts" on public.hangout_members for delete to authenticated
   using (user_id = (select auth.uid()));
+
+-- ============ FUNCTION ACCESS ============
+-- signed-out visitors can't call anything; trigger functions aren't callable as RPCs
+revoke execute on function public.swipe(uuid, text) from anon, public;
+revoke execute on function public.discover(text, int) from anon, public;
+revoke execute on function public.crush_count() from anon, public;
+revoke execute on function public.mark_read(uuid) from anon, public;
+revoke execute on function public.block_user(uuid, text) from anon, public;
+revoke execute on function public.is_blocked(uuid, uuid) from anon, public;
+revoke execute on function public.is_match_member(uuid) from anon, public;
+revoke execute on function public.are_matched(uuid, uuid) from anon, public;
+revoke execute on function public.handle_new_user() from anon, authenticated, public;
+revoke execute on function public.enforce_babcock_email() from anon, authenticated, public;
+revoke execute on function public.touch_match() from anon, authenticated, public;
+grant execute on function public.swipe(uuid, text) to authenticated;
+grant execute on function public.discover(text, int) to authenticated;
+grant execute on function public.crush_count() to authenticated;
+grant execute on function public.mark_read(uuid) to authenticated;
+grant execute on function public.block_user(uuid, text) to authenticated;
+grant execute on function public.is_blocked(uuid, uuid) to authenticated;
+grant execute on function public.is_match_member(uuid) to authenticated;
+grant execute on function public.are_matched(uuid, uuid) to authenticated;
 
 -- ============ REALTIME ============
 alter publication supabase_realtime add table public.messages, public.matches;
