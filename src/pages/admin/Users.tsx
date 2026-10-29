@@ -69,7 +69,9 @@ export default function Users() {
   useEffect(() => {
     if (debounce.current) clearTimeout(debounce.current)
     debounce.current = setTimeout(() => load(), 250)
-    return () => debounce.current && clearTimeout(debounce.current)
+    return () => {
+      if (debounce.current) clearTimeout(debounce.current)
+    }
   }, [load])
 
   const grant = async (e: React.FormEvent) => {
