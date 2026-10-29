@@ -68,6 +68,8 @@ export default function Guide() {
 
       <p className="mt-10 pb-6 text-center text-xs text-mist/70">
         dorcmeet is an independent student project, not affiliated with Babcock University. The Student Handbook still applies — be wise, be kind.
+        <br />
+        Need help? <a href="mailto:support@dorcmeet.com" className="text-mist underline-offset-2 hover:text-white hover:underline">support@dorcmeet.com</a>
       </p>
     </div>
   )

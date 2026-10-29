@@ -207,6 +207,9 @@ export default function Landing() {
         <p className="mt-10 text-xs text-mist/70">
           dorcmeet is an independent student project and is not affiliated with or endorsed by Babcock University. Please keep to the Student Handbook.
         </p>
+        <p className="mt-3 text-xs text-mist/70">
+          Questions, payments or safety concerns: <a href="mailto:support@dorcmeet.com" className="text-mist underline-offset-2 hover:text-white hover:underline">support@dorcmeet.com</a>
+        </p>
       </section>
     </div>
   )

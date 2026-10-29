@@ -61,7 +61,7 @@ function Suspended({ onSignOut }: { onSignOut: () => void }) {
       <div className="max-w-sm">
         <p className="text-4xl">⛔</p>
         <h1 className="h-display mt-4 text-4xl">Account suspended</h1>
-        <p className="mt-2 text-mist">Your dorcmeet account has been suspended after a review of reports. If you think this is a mistake, contact the dorcmeet team.</p>
+        <p className="mt-2 text-mist">Your dorcmeet account has been suspended after a review of reports. If you think this is a mistake, email <a href="mailto:support@dorcmeet.com" className="text-white underline underline-offset-2">support@dorcmeet.com</a>.</p>
         <button className="btn-ghost mt-6" onClick={onSignOut}>Sign out</button>
       </div>
     </div>
