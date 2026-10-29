@@ -1,4 +1,4 @@
-import { BadgeCheck, Ban, RotateCcw, ShieldCheck } from 'lucide-react'
+import { ArrowCounterClockwise, Prohibit, SealCheck, ShieldCheck } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import type { Profile } from '../../lib/types'
@@ -49,9 +49,9 @@ export function UserSheet({ userId, email, onClose, onChanged }: { userId: strin
       ) : (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            {p.suspended && <span className="chip border-ember/40 bg-ember/10 text-ember"><Ban size={13} /> Suspended</span>}
+            {p.suspended && <span className="chip border-ember/40 bg-ember/10 text-ember"><Prohibit size={13} /> Suspended</span>}
             {isAdmin && <span className="chip border-gold/40 bg-gold/10 text-gold"><ShieldCheck size={13} /> Admin</span>}
-            {p.verified && <span className="chip border-iris/30 bg-iris/10 text-iris"><BadgeCheck size={13} /> Babcock email</span>}
+            {p.verified && <span className="chip border-gold/35 bg-gold/15 text-gold"><SealCheck size={13} /> Babcock email</span>}
             {!p.onboarded && <span className="chip">Setup not finished</span>}
             <span className="chip">Joined {ago(p.created_at)}</span>
             <span className="chip">Last seen {ago(p.last_seen)}</span>
@@ -67,7 +67,7 @@ export function UserSheet({ userId, email, onClose, onChanged }: { userId: strin
           <ProfileDetails profile={p} />
 
           {p.id !== session?.user.id && (
-            <div className="rounded-3xl border border-line bg-white/[0.03] p-4">
+            <div className="rounded-3xl border border-line bg-cream/[0.03] p-4">
               <p className="font-semibold">Moderation</p>
               <p className="mt-1 text-sm text-mist">
                 {p.suspended
@@ -77,11 +77,11 @@ export function UserSheet({ userId, email, onClose, onChanged }: { userId: strin
               <input className="input mt-3" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for the audit log (optional)" maxLength={200} />
               {p.suspended ? (
                 <button className="btn-ghost mt-3 w-full" disabled={busy} onClick={() => setSuspended(false)}>
-                  <RotateCcw size={16} /> Restore account
+                  <ArrowCounterClockwise size={16} /> Restore account
                 </button>
               ) : (
                 <button className="btn mt-3 w-full border border-ember/40 bg-ember/15 text-ember hover:bg-ember/25" disabled={busy || isAdmin} onClick={() => setSuspended(true)}>
-                  <Ban size={16} /> {isAdmin ? 'Admins can’t be suspended' : 'Suspend account'}
+                  <Prohibit size={16} /> {isAdmin ? 'Admins can’t be suspended' : 'Suspend account'}
                 </button>
               )}
             </div>

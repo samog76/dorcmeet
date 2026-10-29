@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Clock, MapPin, Trash2 } from 'lucide-react'
+import { Clock, MapPin, Trash } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import type { Hangout, Profile } from '../../lib/types'
@@ -50,8 +50,8 @@ export default function AdminHangouts() {
       <div className="glass mt-6 inline-flex rounded-2xl p-1">
         {[false, true].map((v) => (
           <button key={String(v)} onClick={() => setPast(v)} className="relative rounded-xl px-4 py-2 text-sm font-semibold">
-            {past === v && <motion.span layoutId="hang-tab" className="absolute inset-0 rounded-xl bg-white/10" />}
-            <span className={`relative ${past === v ? 'text-white' : 'text-mist'}`}>{v ? 'Past' : 'Upcoming'}</span>
+            {past === v && <motion.span layoutId="hang-tab" className="absolute inset-0 rounded-xl bg-cream/10" />}
+            <span className={`relative ${past === v ? 'text-cream' : 'text-mist'}`}>{v ? 'Past' : 'Upcoming'}</span>
           </button>
         ))}
       </div>
@@ -64,16 +64,16 @@ export default function AdminHangouts() {
           <AnimatePresence>
             {rows.map((h) => (
               <motion.div key={h.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} className="card flex gap-4 p-4">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/[0.05] text-2xl">{HANGOUT_CATEGORIES.find((c) => c.id === h.category)?.emoji}</span>
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-cream/[0.05] text-2xl">{HANGOUT_CATEGORIES.find((c) => c.id === h.category)?.emoji}</span>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{h.title}</p>
                   <p className="mt-0.5 flex items-center gap-1.5 text-sm text-mist"><MapPin size={13} /> {h.spot}</p>
                   <p className="flex items-center gap-1.5 text-sm text-mist"><Clock size={13} /> {new Date(h.starts_at).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>
-                  {h.description && <p className="mt-2 text-sm text-white/80">{h.description}</p>}
+                  {h.description && <p className="mt-2 text-sm text-cream/80">{h.description}</p>}
                   <p className="mt-2 text-xs text-mist">Host: {h.host?.first_name || 'Unknown'} · {h.members}/{h.capacity} going</p>
                 </div>
                 <button onClick={() => remove(h)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-mist hover:bg-ember/10 hover:text-ember" aria-label={`Remove ${h.title}`}>
-                  <Trash2 size={18} />
+                  <Trash size={18} />
                 </button>
               </motion.div>
             ))}

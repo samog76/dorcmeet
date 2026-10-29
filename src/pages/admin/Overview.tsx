@@ -1,5 +1,5 @@
 import { animate, motion, useMotionValue, useTransform } from 'framer-motion'
-import { Flag, RefreshCw } from 'lucide-react'
+import { ArrowsClockwise, Flag } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { adminApi, SERIES, type Overview as Data } from '../../lib/admin'
@@ -63,7 +63,7 @@ export default function Overview() {
           <p className="text-sm text-mist">Live numbers from the dorcmeet database. Message contents are never visible to admins.</p>
         </div>
         <motion.button onClick={load} className="btn-ghost shrink-0 px-4 py-2 text-sm" aria-label="Refresh">
-          <motion.span key={spin} animate={{ rotate: 360 }} transition={{ duration: 0.6 }}><RefreshCw size={16} /></motion.span>
+          <motion.span key={spin} animate={{ rotate: 360 }} transition={{ duration: 0.6 }}><ArrowsClockwise size={16} /></motion.span>
           <span className="hidden sm:inline">Refresh</span>
         </motion.button>
       </div>
@@ -85,7 +85,7 @@ export default function Overview() {
         {tiles.map((t, i) => <Tile key={t.label} {...t} i={i} />)}
       </div>
 
-      <Link to="/admin/payments" className="card mt-3 flex items-center justify-between gap-4 p-5 hover:bg-white/[0.03]">
+      <Link to="/admin/payments" className="card mt-3 flex items-center justify-between gap-4 p-5 hover:bg-cream/[0.03]">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-mist">Plus revenue · last 30 days</p>
           <p className="h-display mt-2 text-4xl">{naira(data.revenue_30d_kobo)}</p>

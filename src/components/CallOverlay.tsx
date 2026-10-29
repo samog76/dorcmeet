@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Mic, MicOff, Phone, PhoneOff, RefreshCw, Video, VideoOff } from 'lucide-react'
+import { ArrowsClockwise, Microphone, MicrophoneSlash, Phone, PhoneDisconnect, VideoCamera, VideoCameraSlash } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { useCall } from '../context/CallContext'
 import { Avatar } from './Avatar'
@@ -95,7 +95,7 @@ export function CallOverlay() {
               </div>
             )}
             <h2 className="h-display mt-8 text-4xl drop-shadow">{displayName(call.peer)}</h2>
-            <motion.p key={statusText} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-2 font-medium tabular-nums text-white/75">
+            <motion.p key={statusText} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-2 font-medium tabular-nums text-cream/75">
               {statusText}
             </motion.p>
 
@@ -104,32 +104,32 @@ export function CallOverlay() {
             {/* controls */}
             {call.status === 'incoming' ? (
               <div className="flex w-full max-w-xs items-center justify-between">
-                <CallButton label="Decline" onClick={call.decline} className="bg-ember text-white">
-                  <PhoneOff />
+                <CallButton label="Decline" onClick={call.decline} className="bg-ember text-cream">
+                  <PhoneDisconnect />
                 </CallButton>
                 <motion.div animate={{ y: [0, -8, 0] }} transition={{ duration: 1.2, repeat: Infinity }}>
-                  <CallButton label="Accept" onClick={call.accept} className="bg-mint text-ink">
-                    {call.video ? <Video /> : <Phone />}
+                  <CallButton label="Accept" onClick={call.accept} className="bg-mint text-cocoa">
+                    {call.video ? <VideoCamera /> : <Phone />}
                   </CallButton>
                 </motion.div>
               </div>
             ) : call.status !== 'ended' ? (
               <div className="glass flex items-center gap-4 rounded-full px-4 py-3">
-                <CallButton label={call.muted ? 'Unmute' : 'Mute'} onClick={call.toggleMute} small className={call.muted ? 'bg-white text-ink' : 'bg-white/10'}>
-                  {call.muted ? <MicOff /> : <Mic />}
+                <CallButton label={call.muted ? 'Unmute' : 'Mute'} onClick={call.toggleMute} small className={call.muted ? 'bg-cream text-cocoa' : 'bg-cream/10'}>
+                  {call.muted ? <MicrophoneSlash /> : <Microphone />}
                 </CallButton>
                 {call.video && (
                   <>
-                    <CallButton label={call.cameraOff ? 'Camera on' : 'Camera off'} onClick={call.toggleCamera} small className={call.cameraOff ? 'bg-white text-ink' : 'bg-white/10'}>
-                      {call.cameraOff ? <VideoOff /> : <Video />}
+                    <CallButton label={call.cameraOff ? 'Camera on' : 'Camera off'} onClick={call.toggleCamera} small className={call.cameraOff ? 'bg-cream text-cocoa' : 'bg-cream/10'}>
+                      {call.cameraOff ? <VideoCameraSlash /> : <VideoCamera />}
                     </CallButton>
-                    <CallButton label="Flip camera" onClick={call.flipCamera} small className="bg-white/10">
-                      <RefreshCw />
+                    <CallButton label="Flip camera" onClick={call.flipCamera} small className="bg-cream/10">
+                      <ArrowsClockwise />
                     </CallButton>
                   </>
                 )}
-                <CallButton label="Hang up" onClick={call.hangup} className="bg-ember text-white">
-                  <PhoneOff />
+                <CallButton label="Hang up" onClick={call.hangup} className="bg-ember text-cream">
+                  <PhoneDisconnect />
                 </CallButton>
               </div>
             ) : null}
@@ -143,7 +143,7 @@ export function CallOverlay() {
               dragMomentum={false}
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="absolute right-4 top-[calc(var(--safe-top)+16px)] z-20 h-44 w-32 cursor-grab overflow-hidden rounded-3xl border border-white/20 bg-night shadow-card sm:h-56 sm:w-40"
+              className="absolute right-4 top-[calc(var(--safe-top)+16px)] z-20 h-44 w-32 cursor-grab overflow-hidden rounded-3xl border border-cream/20 bg-night shadow-card sm:h-56 sm:w-40"
             >
               <VideoEl stream={call.localStream} muted mirror className="h-full w-full object-cover" />
             </motion.div>
@@ -166,7 +166,7 @@ function CallButton({ children, label, onClick, className = '', small }: { child
       >
         {children}
       </motion.button>
-      {!small && <span className="text-xs text-white/70">{label}</span>}
+      {!small && <span className="text-xs text-cream/70">{label}</span>}
     </div>
   )
 }

@@ -76,11 +76,11 @@ export const placeById = new Map(PLACES.map((p) => [p.id, p]))
 
 /** Colours on the midnight map: a muted body and a lit "hot" colour for places with friends or a target. */
 export const KIND_STYLE: Record<PlaceKind, { color: string; hot: string; label: string }> = {
-  hall: { color: '#2C2752', hot: '#8B7CFF', label: 'Halls' },
+  hall: { color: '#47302C', hot: '#FFB79F', label: 'Halls' },
   study: { color: '#3B2E25', hot: '#FFB547', label: 'Academic' },
   food: { color: '#40242A', hot: '#FF6B5B', label: 'Food' },
   social: { color: '#40242A', hot: '#FF8F6B', label: 'Social' },
-  admin: { color: '#272435', hot: '#C9C4DE', label: 'Admin' },
+  admin: { color: '#382B2A', hot: '#E0CFC2', label: 'Admin' },
   worship: { color: '#1F3833', hot: '#4FE3C1', label: 'Worship' },
   sport: { color: '#1D3127', hot: '#4FE3C1', label: 'Sport' },
   park: { color: '#14261C', hot: '#4FE3C1', label: 'Park' },

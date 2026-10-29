@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, 
 import { createPortal } from 'react-dom'
 import { CAMPUS_CENTER } from '../lib/campus'
 import { KIND_STYLE, PLACES, campusGeoJSON } from '../lib/places'
+import { Glyph } from './Glyph'
 
 export interface Pt { lat: number; lng: number }
 
@@ -76,9 +77,9 @@ function buildStyle(): StyleSpecification {
     },
     // fade the horizon into the app's midnight instead of a hard map edge
     sky: {
-      'sky-color': '#0B0A12',
-      'horizon-color': '#1B1530',
-      'fog-color': '#0B0A12',
+      'sky-color': '#1F1517',
+      'horizon-color': '#3A1A18',
+      'fog-color': '#1F1517',
       'fog-ground-blend': 0.55,
       'horizon-fog-blend': 0.6,
       'sky-horizon-blend': 0.7,
@@ -86,27 +87,27 @@ function buildStyle(): StyleSpecification {
     },
     light: { anchor: 'map', position: [1.4, 205, 38], color: '#ffffff', intensity: 0.42 },
     layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': '#0B0A12' } },
-      { id: 'landuse', type: 'fill', source: 'omt', 'source-layer': 'landuse', paint: { 'fill-color': ['match', ['get', 'class'], ['university', 'school', 'college'], '#13112A', '#0E0D17'], 'fill-opacity': 0.9 } },
-      { id: 'landcover', type: 'fill', source: 'omt', 'source-layer': 'landcover', paint: { 'fill-color': '#0F1813', 'fill-opacity': 0.7 } },
-      { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'park', paint: { 'fill-color': '#0F1A14', 'fill-opacity': 0.8 } },
-      { id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': '#0C1628' } },
+      { id: 'bg', type: 'background', paint: { 'background-color': '#1F1517' } },
+      { id: 'landuse', type: 'fill', source: 'omt', 'source-layer': 'landuse', paint: { 'fill-color': ['match', ['get', 'class'], ['university', 'school', 'college'], '#2A1C1E', '#221719'], 'fill-opacity': 0.9 } },
+      { id: 'landcover', type: 'fill', source: 'omt', 'source-layer': 'landcover', paint: { 'fill-color': '#1F1D17', 'fill-opacity': 0.7 } },
+      { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'park', paint: { 'fill-color': '#201F18', 'fill-opacity': 0.8 } },
+      { id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': '#1A1F26' } },
       {
         id: 'paths', type: 'line', source: 'omt', 'source-layer': 'transportation',
         filter: ['match', ['get', 'class'], ['path', 'track'], true, false],
-        paint: { 'line-color': '#3B3462', 'line-width': roadWidth(0.8, 3), 'line-dasharray': [1.5, 1.2] },
+        paint: { 'line-color': '#5C4D46', 'line-width': roadWidth(0.8, 3), 'line-dasharray': [1.5, 1.2] },
       },
       {
         id: 'roads-minor', type: 'line', source: 'omt', 'source-layer': 'transportation',
         filter: ['match', ['get', 'class'], ['minor', 'service', 'tertiary', 'secondary'], true, false],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#292340', 'line-width': roadWidth(1.5, 12) },
+        paint: { 'line-color': '#3A2B2C', 'line-width': roadWidth(1.5, 12) },
       },
       {
         id: 'roads-major', type: 'line', source: 'omt', 'source-layer': 'transportation',
         filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], true, false],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#3A3157', 'line-width': roadWidth(3, 22) },
+        paint: { 'line-color': '#4A3634', 'line-width': roadWidth(3, 22) },
       },
       { id: 'grounds', type: 'fill', source: 'grounds', paint: { 'fill-color': ['get', 'color'] } },
       {
@@ -124,7 +125,7 @@ function buildStyle(): StyleSpecification {
       {
         id: 'road-names', type: 'symbol', source: 'omt', 'source-layer': 'transportation_name', minzoom: 15.5,
         layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 11 },
-        paint: { 'text-color': '#6F6990', 'text-halo-color': '#0B0A12', 'text-halo-width': 1.4 },
+        paint: { 'text-color': '#9E897C', 'text-halo-color': '#1F1517', 'text-halo-width': 1.4 },
       },
       {
         id: 'buildings', type: 'fill-extrusion', source: 'buildings',
@@ -335,7 +336,7 @@ export const CampusMap3D = forwardRef<CampusMapHandle, Props>(function CampusMap
   const labelMarkers = useMemo<MapMarker[]>(() => {
     const hidden = new Set(hideLabelsFor)
     const lit = new Set(hot)
-    return PLACES.filter((p) => !hidden.has(p.id)).map((p) => ({
+    return PLACES.filter((p) => !hidden.has(p.id)).map((p, i) => ({
       id: `place:${p.id}`,
       lat: p.lat,
       lng: p.lng,
@@ -345,18 +346,20 @@ export const CampusMap3D = forwardRef<CampusMapHandle, Props>(function CampusMap
           // every hall is always named, in a compact tag so the dense hall area stays readable
           <button
             onClick={() => cb.current.onPlaceClick?.(p.id)}
-            className="-translate-y-0.5 whitespace-nowrap rounded-md border border-iris/25 bg-night/75 px-1.5 py-px text-[10px] font-semibold leading-4 text-[#CFC8FF] shadow-card backdrop-blur"
+            className="-translate-y-0.5 whitespace-nowrap rounded-md bg-surface/85 px-1.5 py-px text-[10px] font-medium leading-4 text-dusk-200 shadow-[inset_0_0_0_1px_#5C4D46,0_6px_14px_rgba(0,0,0,.4)] backdrop-blur"
+            style={{ animation: `pinDrop .7s ${0.2 + Math.min(i, 20) * 0.07}s cubic-bezier(.3,1.4,.5,1) both` }}
           >
             {p.short}
           </button>
         ) : (
           <button
             onClick={() => cb.current.onPlaceClick?.(p.id)}
-            className={`flex -translate-y-1 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold shadow-card backdrop-blur transition-opacity duration-300 ${
-              lit.has(p.id) ? 'border-white/30 bg-night/90 text-white' : 'border-white/10 bg-night/70 text-white/75'
+            className={`flex -translate-y-1 items-center gap-[5px] whitespace-nowrap rounded-[14px] bg-surface/[0.92] py-1 pl-[7px] pr-[9px] text-[11px] font-medium backdrop-blur transition-opacity duration-300 ${
+              lit.has(p.id) ? 'text-cream shadow-[inset_0_0_0_1px_#FF6B5B,0_8px_20px_rgba(0,0,0,.5)]' : 'text-dusk-200 shadow-[inset_0_0_0_1px_#5C4D46,0_8px_20px_rgba(0,0,0,.5)]'
             } ${p.landmark || lit.has(p.id) || detail ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+            style={{ animation: `pinDrop .7s ${0.2 + Math.min(i, 20) * 0.07}s cubic-bezier(.3,1.4,.5,1) both` }}
           >
-            <span>{p.emoji}</span>
+            <Glyph e={p.emoji} size={14} className="text-ember-300" />
             {p.short}
           </button>
         ),
@@ -401,7 +404,7 @@ export const CampusMap3D = forwardRef<CampusMapHandle, Props>(function CampusMap
 
   if (failed) {
     return (
-      <div className={`grid place-items-center bg-night p-8 text-center text-sm text-mist ${className}`}>
+      <div className={`grid place-items-center bg-night p-8 text-center text-sm text-dusk-400 ${className}`}>
         This device can’t draw the 3D map. Everything else still works.
       </div>
     )

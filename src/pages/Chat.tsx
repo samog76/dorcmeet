@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, CalendarClock, Crosshair, Flag, MapPin, MoreVertical, Phone, PhoneIncoming, PhoneOutgoing, SendHorizonal, Sparkles, UserRound, UserX, Video } from 'lucide-react'
+import { ArrowLeft, CalendarPlus, Crosshair, DotsThreeVertical, Flag, MapPin, PaperPlaneRight, Phone, PhoneIncoming, PhoneOutgoing, Sparkle, User, UserMinus, VideoCamera } from '@phosphor-icons/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
+import { useVtNavigate } from '../hooks/useVtNavigate'
 import { supabase } from '../lib/supabase'
 import { acquireMatchChannel, type MatchChannel } from '../lib/channels'
 import type { Message } from '../lib/types'
@@ -16,6 +17,7 @@ import { Avatar } from '../components/Avatar'
 import { Sheet } from '../components/Sheet'
 import { ProfileDetails } from '../components/ProfileDetails'
 import { Spinner } from '../components/Spinner'
+import { Glyph } from '../components/Glyph'
 
 const REPORT_REASONS = ['Harassment or pressure', 'Fake profile', 'Inappropriate photos', 'Spam or scam', 'Underage', 'Something else']
 
@@ -37,7 +39,7 @@ export default function Chat() {
   const call = useCall()
   const toast = useToast()
   const { discreet } = useDiscreet()
-  const navigate = useNavigate()
+  const navigate = useVtNavigate()
   const match = matches.find((m) => m.id === matchId)
   const peer = match?.peer
 
@@ -177,7 +179,7 @@ export default function Chat() {
       <Spinner />
     ) : (
       <div className="p-10 text-center text-mist">
-        This conversation isn’t available. <Link className="text-gold" to="/app/chats">Back to chats</Link>
+        This conversation isn’t available. <Link className="text-ember" to="/app/chats">Back to chats</Link>
       </div>
     )
   }
@@ -189,50 +191,51 @@ export default function Chat() {
   return (
     <div className="flex h-dvh flex-col lg:h-dvh">
       {/* header */}
-      <header className="z-20 flex items-center gap-1 border-b border-line bg-ink/80 px-2 pb-2 pt-[calc(var(--safe-top)+8px)] backdrop-blur-xl sm:px-4">
-        <button onClick={() => navigate('/app/chats')} className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/5" aria-label="Back">
-          <ArrowLeft size={20} />
+      <header className="relative z-20 flex shrink-0 items-center gap-1 bg-ink/80 px-2 pb-2 pt-[calc(var(--safe-top)+6px)] backdrop-blur-xl sm:px-4">
+        <button onClick={() => navigate('/app/chats', { kind: 'pop' })} className="btn-icon border-0 bg-transparent" aria-label="Back">
+          <ArrowLeft size={19} />
         </button>
-        <button onClick={() => setSheet('profile')} className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-1 py-1 text-left hover:bg-white/[0.03]">
-          <Avatar profile={peer} size={40} showOnline blur={discreet} />
+        <button onClick={() => setSheet('profile')} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[14px] px-1 py-1 text-left transition hover:bg-cream/[0.03]">
+          <Avatar profile={peer} size={38} blur={discreet} vt />
           <div className="min-w-0">
-            <p className="truncate font-semibold">{name}</p>
+            <p className="truncate font-medium">{name}</p>
             <AnimatePresence mode="wait">
-              <motion.p key={status} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} className={`truncate text-xs ${peerTyping || peerHere ? 'text-mint' : 'text-mist'}`}>
+              <motion.p key={status} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} className={`truncate text-xs ${peerTyping || peerHere || isOnline(peer) ? 'text-ember-300' : 'text-dusk-500'}`}>
                 {status}
               </motion.p>
             </AnimatePresence>
           </div>
         </button>
         <div className="flex shrink-0 items-center">
-          <HeaderBtn label="Precision Find" onClick={() => navigate(`/app/find/${matchId}`)}><Crosshair size={20} /></HeaderBtn>
-          <HeaderBtn label="Voice call" onClick={() => call.start(matchId, peer, false)}><Phone size={20} /></HeaderBtn>
-          <HeaderBtn label="Video call" onClick={() => call.start(matchId, peer, true)}><Video size={20} /></HeaderBtn>
-          <HeaderBtn label="More" onClick={() => setSheet('menu')}><MoreVertical size={20} /></HeaderBtn>
+          <HeaderBtn label="Precision Find" accent onClick={() => navigate(`/app/find/${matchId}`)}><Crosshair size={19} /></HeaderBtn>
+          <HeaderBtn label="Voice call" onClick={() => call.start(matchId, peer, false)}><Phone size={19} /></HeaderBtn>
+          <HeaderBtn label="Video call" onClick={() => call.start(matchId, peer, true)}><VideoCamera size={19} /></HeaderBtn>
+          <HeaderBtn label="More" onClick={() => setSheet('menu')}><DotsThreeVertical size={19} /></HeaderBtn>
         </div>
+        <div className="rule-fade absolute inset-x-0 bottom-0" />
       </header>
 
       {/* messages */}
-      <div ref={scroller} className="flex-1 overflow-y-auto px-3 py-4 sm:px-6">
-        <div className="mx-auto max-w-2xl">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-4 pt-2 sm:px-6">
+        <div className="mx-auto flex max-w-[640px] flex-col">
           {loading ? (
             <Spinner />
           ) : messages.length === 0 ? (
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col items-center py-10 text-center">
-              <div className="flex -space-x-4">
-                {profile && <Avatar profile={profile} size={80} ring />}
-                <Avatar profile={peer} size={80} ring />
+            <div className="flex flex-col items-center pb-2.5 pt-9 text-center">
+              <div className="flex">
+                {profile && <span className="rounded-full shadow-[0_0_0_3px_#1F1517,0_0_0_4.5px_#FF6B5B]" style={{ animation: 'ringL .8s cubic-bezier(.2,.9,.2,1) both' }}><Avatar profile={profile} size={76} /></span>}
+                <span className="-ml-4 rounded-full shadow-[0_0_0_3px_#1F1517,0_0_0_4.5px_#FFB79F]" style={{ animation: 'ringR .8s cubic-bezier(.2,.9,.2,1) both' }}><Avatar profile={peer} size={76} /></span>
               </div>
-              <h2 className="h-display mt-5 text-3xl">{match.via_crush ? 'A mutual crush 🤫' : 'You two connected'}</h2>
-              <p className="mt-2 max-w-xs text-mist">Break the ice — pick one of these or write your own.</p>
-              <div className="mt-6 flex w-full max-w-sm flex-col gap-2">
+              <h3 className="mt-[18px] font-display text-[28px] font-normal leading-[1.02] tracking-[-0.01em]">{match.via_crush ? 'A mutual crush' : 'You two connected'}</h3>
+              <p className="mt-1 text-sm text-dusk-400">Break the ice — pick one of these or write your own.</p>
+              <div className="mt-[18px] flex w-full max-w-[340px] flex-col gap-2">
                 {ICEBREAKERS.slice(0, 3).map((q, i) => (
-                  <motion.button key={q} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 + i * 0.08 }} onClick={() => send(q, 'icebreaker')} className="rounded-2xl border border-line bg-white/[0.04] px-4 py-3 text-left text-sm hover:border-gold/40 hover:bg-gold/5">
+                  <button key={q} style={{ animation: `rise .5s ${0.3 + i * 0.08}s both` }} onClick={() => send(q, 'icebreaker')} className="rounded-[14px] bg-surface px-3.5 py-3 text-left text-sm shadow-[inset_0_0_0_1px_#433632] transition-shadow hover:shadow-[inset_0_0_0_1px_#FF6B5B]">
                     {q}
-                  </motion.button>
+                  </button>
                 ))}
               </div>
-            </motion.div>
+            </div>
           ) : (
             messages.map((m, i) => {
               const mine = m.sender_id === me
@@ -241,18 +244,18 @@ export default function Chat() {
               const grouped = prev && prev.sender_id === m.sender_id && !newDay && +new Date(m.created_at) - +new Date(prev.created_at) < 120000
               return (
                 <div key={m.id}>
-                  {newDay && <p className="my-4 text-center text-xs font-semibold uppercase tracking-[0.14em] text-mist/70">{dayLabel(m.created_at)}</p>}
+                  {newDay && <p className="mb-1 mt-2.5 text-center text-[10px] uppercase tracking-[0.12em] text-dusk-600">{dayLabel(m.created_at)}</p>}
                   <motion.div
-                    initial={history.current.has(m.id) ? false : { opacity: 0, y: 12, scale: 0.96 }}
+                    initial={history.current.has(m.id) ? false : { opacity: 0, y: 14, scale: 0.9 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ type: 'spring', stiffness: 500, damping: 34 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 22 }}
                     style={{ originX: mine ? 1 : 0, originY: 1 }}
-                    className={`flex ${mine ? 'justify-end' : 'justify-start'} ${grouped ? 'mt-1' : 'mt-3'}`}
+                    className={`flex ${mine ? 'justify-end' : 'justify-start'} ${grouped ? 'mt-[3px]' : 'mt-2.5'}`}
                   >
                     <Bubble m={m} mine={mine} matchId={matchId} />
                   </motion.div>
                   {mine && m.id === lastMineRead?.id && m.read_at && (
-                    <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-1 text-right text-[11px] text-mist">Seen</motion.p>
+                    <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-[3px] text-right text-[11px] text-dusk-500">Seen</motion.p>
                   )}
                 </div>
               )
@@ -260,9 +263,9 @@ export default function Chat() {
           )}
           <AnimatePresence>
             {peerTyping && (
-              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-3 inline-flex gap-1 rounded-3xl rounded-bl-md bg-card px-4 py-3">
+              <motion.div initial={{ opacity: 0, y: 14, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 22 }} className="mt-3 flex gap-1 self-start rounded-[18px_18px_18px_6px] bg-surface px-3.5 py-3">
                 {[0, 1, 2].map((i) => (
-                  <motion.span key={i} className="h-2 w-2 rounded-full bg-mist" animate={{ y: [0, -5, 0] }} transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.15 }} />
+                  <span key={i} className="h-1.5 w-1.5 rounded-full bg-dusk-400" style={{ animation: `dot .9s ${i * 0.15}s infinite` }} />
                 ))}
               </motion.div>
             )}
@@ -277,11 +280,11 @@ export default function Chat() {
           send(text)
           setText('')
         }}
-        className="border-t border-line bg-ink/80 px-3 pb-[calc(var(--safe-bottom)+10px)] pt-2.5 backdrop-blur-xl sm:px-6"
+        className="shrink-0 px-3 pb-[calc(var(--safe-bottom)+14px)] pt-2 sm:px-6"
       >
-        <div className="mx-auto flex max-w-2xl items-end gap-2">
-          <ComposerBtn label="Icebreakers" onClick={() => setSheet('ice')}><Sparkles size={20} /></ComposerBtn>
-          <ComposerBtn label="Plan a meetup" onClick={() => setSheet('meetup')}><CalendarClock size={20} /></ComposerBtn>
+        <div className="mx-auto flex max-w-[680px] items-end gap-1.5">
+          <ComposerBtn label="Icebreakers" onClick={() => setSheet('ice')}><Sparkle size={19} /></ComposerBtn>
+          <ComposerBtn label="Plan a meetup" onClick={() => setSheet('meetup')}><CalendarPlus size={19} /></ComposerBtn>
           <textarea
             value={text}
             onChange={(e) => onType(e.target.value)}
@@ -295,29 +298,29 @@ export default function Chat() {
             rows={1}
             maxLength={2000}
             placeholder="Message"
-            className="max-h-32 min-h-[46px] flex-1 resize-none rounded-3xl border border-line bg-white/[0.05] px-4 py-3 outline-none placeholder:text-mist/60 focus:border-gold/50"
+            className="input max-h-32 min-h-[42px] flex-1 resize-none rounded-[21px] px-3.5 py-2.5"
           />
-          <motion.button whileTap={{ scale: 0.85 }} disabled={!text.trim()} className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full bg-ember-grad text-ink shadow-glow transition disabled:opacity-40 disabled:shadow-none" aria-label="Send">
-            <SendHorizonal size={20} />
+          <motion.button whileTap={{ scale: 0.85, rotate: -12 }} transition={{ type: 'spring', stiffness: 500, damping: 15 }} disabled={!text.trim()} className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-full bg-ember-grad text-cocoa shadow-[0_8px_22px_-8px_rgba(255,107,91,.8)] transition-opacity disabled:opacity-40" aria-label="Send">
+            <PaperPlaneRight size={18} weight="fill" />
           </motion.button>
         </div>
       </form>
 
       {/* sheets */}
       <Sheet open={sheet === 'menu'} onClose={() => setSheet(null)} title={displayName(peer)}>
-        <div className="space-y-2">
-          <MenuItem icon={<UserRound size={18} />} label="View profile" onClick={() => setSheet('profile')} />
+        <div className="flex flex-col gap-1">
+          <MenuItem icon={<User size={18} />} label="View profile" onClick={() => setSheet('profile')} />
           <MenuItem icon={<Crosshair size={18} />} label="Precision Find" onClick={() => navigate(`/app/find/${matchId}`)} />
-          <MenuItem icon={<UserX size={18} />} label="Unmatch" onClick={unmatch} />
+          <MenuItem icon={<UserMinus size={18} />} label="Unmatch" onClick={unmatch} />
           <MenuItem icon={<Flag size={18} />} label="Block & report" danger onClick={() => setSheet('report')} />
         </div>
       </Sheet>
 
       <Sheet open={sheet === 'report'} onClose={() => setSheet(null)} title="Block & report">
-        <p className="mb-4 text-sm text-mist">{displayName(peer)} won’t be able to see you or message you again. They won’t be told who reported them.</p>
+        <p className="mb-4 text-sm text-dusk-400">{displayName(peer)} won’t be able to see you or message you again. They won’t be told who reported them.</p>
         <div className="space-y-2">
           {REPORT_REASONS.map((r) => (
-            <button key={r} onClick={() => block(r)} className="w-full rounded-2xl border border-line bg-white/[0.03] px-4 py-3.5 text-left font-medium hover:border-ember/40 hover:bg-ember/5">
+            <button key={r} onClick={() => block(r)} className="w-full rounded-[14px] bg-cream/[0.03] px-3.5 py-3 text-left font-medium shadow-[inset_0_0_0_1px_#433632] transition-shadow hover:shadow-[inset_0_0_0_1px_#FF6B5B]">
               {r}
             </button>
           ))}
@@ -328,7 +331,7 @@ export default function Chat() {
         {peer.photos.length > 0 && (
           <div className="scrollbar-none -mx-5 mb-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5">
             {peer.photos.map((src) => (
-              <img key={src} src={src} alt="" className="aspect-[3/4] w-[70%] shrink-0 snap-center rounded-3xl object-cover sm:w-[45%]" />
+              <img key={src} src={src} alt="" className="aspect-[3/4] w-[70%] shrink-0 snap-center rounded-card object-cover sm:w-[45%]" />
             ))}
           </div>
         )}
@@ -336,9 +339,9 @@ export default function Chat() {
       </Sheet>
 
       <Sheet open={sheet === 'ice'} onClose={() => setSheet(null)} title="Icebreakers">
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           {ICEBREAKERS.map((q, i) => (
-            <motion.button key={q} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }} onClick={() => { send(q, 'icebreaker'); setSheet(null) }} className="w-full rounded-2xl border border-line bg-white/[0.03] px-4 py-3.5 text-left hover:border-gold/40 hover:bg-gold/5">
+            <motion.button key={q} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }} onClick={() => { send(q, 'icebreaker'); setSheet(null) }} className="w-full rounded-[14px] bg-cream/[0.03] px-3.5 py-3 text-left text-sm shadow-[inset_0_0_0_1px_#433632] transition-shadow hover:shadow-[inset_0_0_0_1px_#FF6B5B]">
               {q}
             </motion.button>
           ))}
@@ -354,11 +357,11 @@ function Bubble({ m, mine, matchId }: { m: Message; mine: boolean; matchId: stri
   if (m.kind === 'call') {
     const Icon = mine ? PhoneOutgoing : PhoneIncoming
     return (
-      <div className="flex items-center gap-3 rounded-3xl border border-line bg-white/[0.04] px-4 py-3 text-sm">
-        <span className="grid h-9 w-9 place-items-center rounded-full bg-white/5"><Icon size={16} /></span>
+      <div className="flex items-center gap-2.5 rounded-card bg-surface px-3.5 py-2.5 text-sm">
+        <span className="grid h-8 w-8 place-items-center rounded-full bg-dusk-800"><Icon size={16} /></span>
         <div>
-          <p className="font-semibold">{m.body}</p>
-          <p className="text-xs text-mist">{clockTime(m.created_at)}</p>
+          <p className="font-medium">{m.body}</p>
+          <p className="text-[11px] text-dusk-500">{clockTime(m.created_at)}</p>
         </div>
       </div>
     )
@@ -367,24 +370,24 @@ function Bubble({ m, mine, matchId }: { m: Message; mine: boolean; matchId: stri
     const spot = SPOTS.find((s) => s.id === m.meta.spot_id)
     const at = m.meta.at ? new Date(String(m.meta.at)) : null
     return (
-      <div className="w-72 overflow-hidden rounded-3xl border border-gold/30 bg-gradient-to-br from-gold/15 to-ember/5">
-        <div className="p-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold">Meetup plan</p>
-          <p className="h-display mt-1 text-2xl">{spot ? `${spot.emoji} ${spot.name}` : 'Somewhere on campus'}</p>
-          {at && <p className="mt-1 text-sm text-white/80">{at.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>}
-          {m.body && m.body !== 'Meetup' && <p className="mt-2 text-sm text-mist">“{m.body}”</p>}
+      <div className="w-[270px] overflow-hidden rounded-card bg-[radial-gradient(120%_140%_at_0%_0%,color-mix(in_srgb,#FF6B5B_22%,#2C1F21),#2C1F21_70%)] shadow-[inset_0_0_0_1px_#A8402F]">
+        <div className="p-3.5">
+          <p className="text-[10px] uppercase tracking-[0.12em] text-ember">Meetup plan</p>
+          <p className="mt-1 flex items-center gap-1.5 text-[19px] font-medium">{spot && <Glyph e={spot.emoji} size={18} className="text-ember-300" />}{spot ? spot.name : 'Somewhere on campus'}</p>
+          {at && <p className="mt-0.5 text-[13px] text-dusk-300">{at.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>}
+          {m.body && m.body !== 'Meetup' && <p className="mt-1.5 text-[13px] text-dusk-400">“{m.body}”</p>}
         </div>
-        <Link to={`/app/find/${matchId}${spot ? `?spot=${spot.id}` : ''}`} className="flex items-center justify-center gap-2 border-t border-gold/20 py-3 text-sm font-semibold text-gold hover:bg-gold/10">
+        <Link to={`/app/find/${matchId}${spot ? `?spot=${spot.id}` : ''}`} className="flex items-center justify-center gap-1.5 border-t border-ember-800 py-[11px] text-[13px] font-medium text-ember transition hover:bg-ember/10">
           <MapPin size={16} /> Find each other there
         </Link>
       </div>
     )
   }
   return (
-    <div className={`max-w-[80%] whitespace-pre-wrap break-words px-4 py-2.5 text-[15px] leading-relaxed sm:max-w-[70%] ${mine ? 'rounded-3xl rounded-br-md bg-ember-grad text-ink' : 'rounded-3xl rounded-bl-md bg-card text-white'} ${m.id.startsWith('tmp') ? 'opacity-70' : ''}`}>
-      {m.kind === 'icebreaker' && <span className={`mb-0.5 block text-[10px] font-bold uppercase tracking-[0.16em] ${mine ? 'text-ink/60' : 'text-gold'}`}>✦ Icebreaker</span>}
+    <div className={`max-w-[78%] whitespace-pre-wrap break-words px-[13px] py-[9px] text-[14.5px] leading-[1.45] ${mine ? 'rounded-[18px_18px_6px_18px] bg-ember-grad text-cocoa' : 'rounded-[18px_18px_18px_6px] bg-surface text-cream shadow-[inset_0_0_0_1px_rgba(255,236,220,.06)]'} ${m.id.startsWith('tmp') ? 'opacity-70' : ''}`}>
+      {m.kind === 'icebreaker' && <span className={`mb-0.5 flex items-center gap-1 text-[10px] uppercase tracking-[0.1em] ${mine ? 'text-cocoa/70' : 'text-ember-300'}`}><Sparkle size={11} weight="fill" /> Icebreaker</span>}
       {m.body}
-      <span className={`ml-2 inline-block translate-y-0.5 text-[10px] ${mine ? 'text-ink/60' : 'text-mist'}`}>{clockTime(m.created_at)}</span>
+      <span className={`ml-2 inline-block text-[10px] ${mine ? 'text-cocoa/60' : 'text-dusk-500'}`}>{clockTime(m.created_at)}</span>
     </div>
   )
 }
@@ -399,30 +402,30 @@ function MeetupSheet({ open, onClose, onSend }: { open: boolean; onClose: () => 
   const [note, setNote] = useState('')
   return (
     <Sheet open={open} onClose={onClose} title="Plan a meetup">
-      <p className="mb-4 text-sm text-mist">Busy, public spots are best for a first meet.</p>
+      <p className="mb-4 text-sm text-dusk-400">Busy, public spots are best for a first meet.</p>
       <div className="grid grid-cols-2 gap-2">
         {SPOTS.map((s) => (
-          <button key={s.id} onClick={() => setSpot(s.id)} className={`rounded-2xl border p-3 text-left transition ${spot === s.id ? 'border-gold/60 bg-gold/10' : 'border-line bg-white/[0.03] hover:bg-white/[0.06]'}`}>
-            <span className="text-xl">{s.emoji}</span>
-            <p className={`mt-1 text-sm font-semibold ${spot === s.id ? 'text-gold' : ''}`}>{s.name}</p>
-            <p className="text-xs text-mist">{s.hint}</p>
+          <button key={s.id} onClick={() => setSpot(s.id)} className={`rounded-[14px] p-3 text-left transition-[box-shadow,background-color] duration-300 ${spot === s.id ? 'bg-[color-mix(in_srgb,#FF6B5B_10%,#2C1F21)] shadow-[inset_0_0_0_1px_#FF6B5B]' : 'bg-cream/[0.03] shadow-[inset_0_0_0_1px_#433632]'}`}>
+            <Glyph e={s.emoji} size={20} className={spot === s.id ? 'text-ember' : 'text-dusk-400'} />
+            <p className={`mt-1 text-sm font-medium ${spot === s.id ? 'text-ember' : ''}`}>{s.name}</p>
+            <p className="text-xs text-dusk-500">{s.hint}</p>
           </button>
         ))}
       </div>
       <label className="label mt-5" htmlFor="at">When</label>
-      <input id="at" type="datetime-local" className="input" value={at} onChange={(e) => setAt(e.target.value)} />
+      <input id="at" type="datetime-local" className="input h-11" value={at} onChange={(e) => setAt(e.target.value)} />
       <label className="label mt-4" htmlFor="note">Note (optional)</label>
-      <input id="note" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="I’ll be in a navy shirt" maxLength={120} />
-      <button className="btn-primary mt-6 w-full py-4" onClick={() => onSend(note.trim() || 'Meetup', { spot_id: spot, at: new Date(at).toISOString() })}>
+      <input id="note" className="input h-11" value={note} onChange={(e) => setNote(e.target.value)} placeholder="I’ll be in a navy shirt" maxLength={120} />
+      <button className="btn-primary mt-5 h-12 w-full text-[15px]" onClick={() => onSend(note.trim() || 'Meetup', { spot_id: spot, at: new Date(at).toISOString() })}>
         Send plan
       </button>
     </Sheet>
   )
 }
 
-function HeaderBtn({ children, label, onClick }: { children: React.ReactNode; label: string; onClick: () => void }) {
+function HeaderBtn({ children, label, onClick, accent }: { children: React.ReactNode; label: string; onClick: () => void; accent?: boolean }) {
   return (
-    <motion.button whileTap={{ scale: 0.88 }} onClick={onClick} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/85 transition-colors hover:bg-white/5 hover:text-white sm:h-11 sm:w-11" aria-label={label} title={label}>
+    <motion.button whileTap={{ scale: 0.88 }} onClick={onClick} className={`grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full transition-colors hover:bg-cream/[0.07] ${accent ? 'text-ember' : 'text-cream'}`} aria-label={label} title={label}>
       {children}
     </motion.button>
   )
@@ -430,7 +433,7 @@ function HeaderBtn({ children, label, onClick }: { children: React.ReactNode; la
 
 function ComposerBtn({ children, label, onClick }: { children: React.ReactNode; label: string; onClick: () => void }) {
   return (
-    <motion.button type="button" whileTap={{ scale: 0.88 }} onClick={onClick} className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full bg-white/[0.05] text-mist hover:text-gold" aria-label={label} title={label}>
+    <motion.button type="button" whileTap={{ scale: 0.88 }} onClick={onClick} className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-full text-dusk-400 transition-colors hover:bg-cream/[0.07] hover:text-ember" aria-label={label} title={label}>
       {children}
     </motion.button>
   )
@@ -438,7 +441,7 @@ function ComposerBtn({ children, label, onClick }: { children: React.ReactNode; 
 
 function MenuItem({ icon, label, onClick, danger }: { icon: React.ReactNode; label: string; onClick: () => void; danger?: boolean }) {
   return (
-    <button onClick={onClick} className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left font-medium hover:bg-white/[0.05] ${danger ? 'text-ember' : ''}`}>
+    <button onClick={onClick} className={`flex w-full items-center gap-3 rounded-[14px] px-3.5 py-3 text-left font-medium transition hover:bg-cream/[0.05] ${danger ? 'text-ember' : ''}`}>
       {icon} {label}
     </button>
   )

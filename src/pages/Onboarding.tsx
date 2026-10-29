@@ -1,5 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -62,7 +61,7 @@ export default function Onboarding() {
     setBusy(false)
     if (error) return toast(error, 'error')
     if (last) {
-      toast('Welcome to dorcmeet ✨', 'success')
+      toast('Welcome to dorcmeet', 'success')
       navigate('/app', { replace: true })
     } else {
       setDir(1)
@@ -71,59 +70,55 @@ export default function Onboarding() {
   }
 
   return (
-    <div className="noise relative flex min-h-dvh flex-col bg-ink">
-      <Aurora intensity={0.7} />
-      <div className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col px-5 pb-[calc(var(--safe-bottom)+20px)] pt-[calc(var(--safe-top)+16px)]">
+    <div className="relative flex min-h-dvh flex-col bg-ink">
+      <Aurora />
+      <div className="relative z-10 mx-auto flex w-full max-w-[560px] flex-1 flex-col px-[22px] pb-[calc(var(--safe-bottom)+28px)] pt-[calc(var(--safe-top)+12px)]">
         <div className="flex items-center gap-3">
-          <button onClick={() => { setDir(-1); setStep(Math.max(0, step - 1)) }} disabled={step === 0} className="grid h-10 w-10 place-items-center rounded-full bg-white/5 disabled:opacity-0" aria-label="Back">
+          <button
+            onClick={() => { setDir(-1); setStep(Math.max(0, step - 1)) }}
+            disabled={step === 0}
+            className="grid h-[38px] w-[38px] place-items-center rounded-full text-dusk-300 transition hover:bg-cream/[0.07] active:scale-95 disabled:opacity-0"
+            aria-label="Back"
+          >
             <ArrowLeft size={18} />
           </button>
-          <div className="flex flex-1 gap-1.5">
+          <div className="flex flex-1 gap-[5px]">
             {STEPS.map((_, i) => (
-              <div key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
-                <motion.div className="h-full bg-ember-grad" initial={false} animate={{ width: i <= step ? '100%' : '0%' }} transition={{ duration: 0.4, ease: 'easeOut' }} />
+              <div key={i} className="h-[3px] flex-1 overflow-hidden rounded-sm bg-dusk-800">
+                <div className="h-full bg-ember shadow-[0_0_10px_#FF6B5B] transition-[width] duration-[600ms] ease-[cubic-bezier(.2,.9,.2,1)]" style={{ width: i <= step ? '100%' : '0%' }} />
               </div>
             ))}
           </div>
-          <LogoMark size={28} />
+          <LogoMark size={24} animate={false} />
         </div>
 
-        <div className="relative mt-8 flex-1">
-          <AnimatePresence mode="wait" custom={dir}>
-            <motion.div
-              key={step}
-              custom={dir}
-              initial={{ opacity: 0, x: dir * 40 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: dir * -40 }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">Step {step + 1} of {STEPS.length}</p>
-              <h1 className="h-display mt-2 text-4xl sm:text-5xl">{STEPS[step].title}</h1>
-              <p className="mt-2 text-mist">{STEPS[step].sub}</p>
-              <div className="mt-8">
-                {step === 0 && <BasicsFields d={d} set={set} />}
-                {step === 1 && <CampusFields d={d} set={set} />}
-                {step === 2 && <IntentFields d={d} set={set} />}
-                {step === 3 && <InterestFields d={d} set={set} />}
-                {step === 4 && session && (
-                  <div className="space-y-4">
-                    <PhotoGrid uid={session.user.id} photos={d.photos} onChange={(photos) => set({ photos })} />
-                    <div className="rounded-3xl border border-line bg-white/[0.03] px-4">
-                      <SettingRow title="Blur until we connect" body="People see a soft blur until you both connect." checked={d.blur_photos} onChange={(v) => set({ blur_photos: v })} />
-                    </div>
+        <div className="relative mt-[26px] flex-1">
+          <div key={step} style={{ animation: `${dir > 0 ? 'stepInR' : 'stepInL'} .45s cubic-bezier(.2,.9,.2,1) both` }}>
+            <p className="text-[10px] uppercase tracking-[0.12em] text-ember">Step {step + 1} of {STEPS.length}</p>
+            <h2 className="mt-1.5 font-display text-[38px] font-normal leading-[1.02] tracking-[-0.01em]">{STEPS[step].title}</h2>
+            <p className="mt-1.5 text-dusk-400">{STEPS[step].sub}</p>
+            <div className={step === 3 ? 'mt-[18px]' : step >= 4 ? 'mt-[22px]' : 'mt-6'}>
+              {step === 0 && <BasicsFields d={d} set={set} />}
+              {step === 1 && <CampusFields d={d} set={set} />}
+              {step === 2 && <IntentFields d={d} set={set} />}
+              {step === 3 && <InterestFields d={d} set={set} />}
+              {step === 4 && session && (
+                <div className="flex flex-col gap-4">
+                  <PhotoGrid uid={session.user.id} photos={d.photos} onChange={(photos) => set({ photos })} />
+                  <div className="rounded-card bg-surface px-3.5">
+                    <SettingRow title="Blur until we connect" body="People see a soft blur until you both connect." checked={d.blur_photos} onChange={(v) => set({ blur_photos: v })} />
                   </div>
-                )}
-                {step === 5 && <AboutFields d={d} set={set} />}
-              </div>
-            </motion.div>
-          </AnimatePresence>
+                </div>
+              )}
+              {step === 5 && <AboutFields d={d} set={set} />}
+            </div>
+          </div>
         </div>
 
-        <div className="sticky bottom-0 mt-8 pt-4">
-          <button className="btn-primary w-full py-4 text-base" disabled={!valid || busy} onClick={next}>
+        <div className="sticky bottom-[calc(var(--safe-bottom)+12px)] mt-4">
+          <button className="btn-primary h-12 w-full text-[15px]" disabled={!valid || busy} onClick={next}>
             {busy ? 'Saving…' : step === STEPS.length - 1 ? 'Start exploring' : step === 4 && d.photos.length === 0 ? 'Skip for now' : 'Continue'}
-            <ArrowRight size={18} />
+            <ArrowRight size={16} />
           </button>
         </div>
       </div>

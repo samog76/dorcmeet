@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Box, Crosshair, Info, LocateFixed, MapPin, MessageCircle, Navigation, Sparkles, Square } from 'lucide-react'
+import { Buildings, ChatCircle, Crosshair, CrosshairSimple, Cube, Handshake, Hourglass, Info, MapPin, NavigationArrow, Sparkle, Square } from '@phosphor-icons/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -17,7 +17,7 @@ import { CampusMap3D, type CampusMapHandle, type MapMarker } from '../components
 import { Avatar } from '../components/Avatar'
 import { Sheet } from '../components/Sheet'
 import { Switch } from '../components/Switch'
-import { spring } from '../lib/motion'
+import { Glyph } from '../components/Glyph'
 
 interface Friend { match: MatchWithPeer; spot: FriendSpot }
 interface Hangout { id: string; title: string; category: string; spot: string; starts_at: string }
@@ -138,7 +138,7 @@ export default function CampusMap() {
         anchor: 'bottom',
         node: (
           <button onClick={() => openPlace(p)} className="flex items-center gap-1 rounded-full border border-gold/40 bg-night/90 px-2 py-0.5 text-[11px] font-semibold text-gold shadow-card backdrop-blur">
-            {p.emoji} {p.short} · 🎉 {hs.length}
+            <Glyph e={p.emoji} size={12} weight="fill" /> {p.short} · <Glyph e="🎉" size={12} /> {hs.length}
           </button>
         ),
       })
@@ -147,7 +147,6 @@ export default function CampusMap() {
       list.push({ id: 'me', lat: fix.lat, lng: fix.lng, smooth: true, node: <MeDot /> })
     }
     return list
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [byPlace, hangoutsBySpot, fix, locating, sharing, discreet])
 
   const hot = useMemo(() => [...byPlace.keys(), ...(place ? [place.id] : [])], [byPlace, place])
@@ -182,22 +181,22 @@ export default function CampusMap() {
       />
 
       {/* top: title + controls */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3 bg-gradient-to-b from-ink/90 via-ink/40 to-transparent px-4 pb-10 pt-4 lg:px-8 lg:pt-8">
-        <div className="pointer-events-auto">
-          <h1 className="h-display text-[2.5rem] leading-[1.05] lg:text-5xl">Campus</h1>
-          <p className="mt-1 text-sm text-mist">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3 bg-[linear-gradient(#1F1517_30%,transparent)] px-4 pb-[50px] pt-3.5 lg:px-8 lg:pt-8">
+        <div className="pointer-events-auto" style={{ animation: 'rise .5s both' }}>
+          <h1 className="font-display text-[38px] font-normal leading-[1.02] tracking-[-0.01em] lg:text-[46px]">Campus</h1>
+          <p className="mt-0.5 text-[13px] text-dusk-500">
             {onCampus.length ? `${onCampus.length} ${onCampus.length === 1 ? 'connection' : 'connections'} on campus` : 'Babcock in 3D'}
           </p>
         </div>
-        <div className="pointer-events-auto flex flex-col gap-2">
+        <div className="pointer-events-auto flex flex-col gap-1.5">
           <MapButton label={three ? 'Flat view' : '3D view'} onClick={() => { setThree(!three); map.current?.set3D(!three) }}>
-            {three ? <Square size={18} /> : <Box size={18} />}
+            {three ? <Square size={18} /> : <Cube size={18} />}
           </MapButton>
           <MapButton label="Show me" active={locating} onClick={() => { flewToMe.current = false; setLocating(true); if (fix) map.current?.flyTo(fix, 17.8) }}>
-            <LocateFixed size={18} />
+            <CrosshairSimple size={18} />
           </MapButton>
           <MapButton label="Whole campus" onClick={() => { setThree(true); map.current?.overview() }}>
-            <Navigation size={18} />
+            <NavigationArrow size={18} />
           </MapButton>
         </div>
       </div>
@@ -206,38 +205,36 @@ export default function CampusMap() {
       <div ref={bottomPanel} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 pb-[calc(var(--safe-bottom)+100px)] lg:pb-6 [&>*]:pointer-events-auto">
         <div className="mx-auto max-w-2xl px-4">
           {friends.length > 0 && (
-            <div className="scrollbar-none -mx-4 mb-3 flex gap-2 overflow-x-auto px-4">
+            <div className="scrollbar-none -mx-3.5 mb-2.5 flex gap-2 overflow-x-auto px-3.5">
               {friends.map((f, i) => {
                 const p = placeById.get(f.spot.placeId)
                 return (
                   <motion.button
                     key={f.match.id}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ ...spring.soft, delay: Math.min(i, 6) * 0.05 }}
+                    initial={{ opacity: 0, y: 14, filter: 'blur(4px)' }}
+                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                    transition={{ duration: 0.5, ease: [0.2, 0.9, 0.2, 1], delay: 0.3 + Math.min(i, 6) * 0.06 }}
                     whileTap={{ scale: 0.96 }}
                     onClick={() => (p ? openPlace(p) : navigate(`/app/chat/${f.match.id}`))}
-                    className="glass flex shrink-0 items-center gap-2.5 rounded-2xl bg-night/80 py-2 pl-2 pr-4 text-left shadow-card"
+                    className="flex shrink-0 items-center gap-[9px] rounded-card bg-surface/[0.88] py-1.5 pl-1.5 pr-3.5 text-left shadow-[0_6px_18px_rgba(20,6,4,.45)] backdrop-blur-[16px]"
                   >
-                    <Avatar profile={f.match.peer} size={36} blur={discreet} />
+                    <Avatar profile={f.match.peer} size={32} blur={discreet} />
                     <span className="min-w-0">
-                      <span className="block max-w-[9rem] truncate text-sm font-semibold">{name(f.match.peer)}</span>
-                      <span className="block max-w-[9rem] truncate text-xs text-mist">{p ? p.short : placeLabel(f.spot.placeId)} · {ago(f.spot.at)}</span>
+                      <span className="block max-w-[9rem] truncate text-[13px] font-medium">{name(f.match.peer)}</span>
+                      <span className="block max-w-[9rem] truncate text-[11px] text-dusk-500">{p ? p.short : placeLabel(f.spot.placeId)} · {ago(f.spot.at)}</span>
                     </span>
                   </motion.button>
                 )
               })}
             </div>
           )}
-          <div className="glass flex items-center gap-3 rounded-3xl bg-night/85 p-3 pl-4 shadow-card">
-            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl ${sharing ? 'bg-mint/15 text-mint' : 'bg-white/5 text-mist'}`}>
-              <MapPin size={18} />
-            </span>
+          <div className="flex items-center gap-3 rounded-card bg-surface/90 py-2.5 pl-3.5 pr-3 shadow-[0_12px_32px_rgba(20,6,4,.5)] backdrop-blur-[20px]" style={{ animation: 'rise .5s .6s both' }}>
+            <MapPin size={20} weight={sharing ? 'fill' : 'regular'} className="shrink-0 text-ember" />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold">Share my spot</p>
-              <p className="truncate text-xs text-mist">{sharing ? (fix ? `Showing ${placeLabel(placeForSafe(fix))}` : 'Finding your spot…') : 'Building only, never your exact location'}</p>
+              <p className="text-sm font-medium">Share my spot</p>
+              <p className="truncate text-xs text-dusk-500">{sharing ? (fix ? `Showing ${placeLabel(placeForSafe(fix))}` : 'Finding your spot…') : 'Building only, never your exact location'}</p>
             </div>
-            <button onClick={() => setAboutOpen(true)} className="grid h-9 w-9 place-items-center rounded-full text-mist hover:bg-white/5" aria-label="How sharing works">
+            <button onClick={() => setAboutOpen(true)} className="grid h-9 w-9 place-items-center rounded-full text-dusk-400 transition hover:bg-cream/5 hover:text-cream" aria-label="How sharing works">
               <Info size={17} />
             </button>
             <Switch checked={sharing} onChange={toggleShare} label="Share my spot with connections" />
@@ -245,16 +242,16 @@ export default function CampusMap() {
         </div>
       </div>
 
-      <Sheet open={!!place} onClose={() => setPlace(null)} title={place && <span>{place.emoji} {place.name}</span>}>
+      <Sheet open={!!place} onClose={() => setPlace(null)} title={place && <span className="inline-flex items-center gap-2"><Glyph e={place.emoji} size={24} className="text-ember-300" /> {place.name}</span>}>
         {place && <PlaceDetails place={place} friends={byPlace.get(place.id) ?? []} hangouts={hangoutsBySpot.get(place.id) ?? []} discreet={discreet} name={name} />}
       </Sheet>
 
       <Sheet open={aboutOpen} onClose={() => setAboutOpen(false)} title="How sharing works">
-        <ul className="space-y-3 text-sm text-mist">
-          <li className="flex gap-3"><span className="text-lg">🏛️</span><span><span className="font-semibold text-white">Building, not GPS.</span> Your connections see the campus spot you’re nearest — like “Laz Otti Library” — never your exact location.</span></li>
-          <li className="flex gap-3"><span className="text-lg">🤝</span><span><span className="font-semibold text-white">Connections only.</span> Only people you’ve matched with, and never anyone you’ve blocked.</span></li>
-          <li className="flex gap-3"><span className="text-lg">⏳</span><span><span className="font-semibold text-white">Fades on its own.</span> It updates while dorcmeet is open and disappears two hours after your last update. Off campus just shows “Off campus”.</span></li>
-          <li className="flex gap-3"><span className="text-lg">🎯</span><span><span className="font-semibold text-white">Meeting up?</span> Use Precision Find in a chat — live location for both of you, only while you’re both on that screen.</span></li>
+        <ul className="flex flex-col gap-3.5 text-sm text-dusk-400">
+          <li className="flex gap-3"><Buildings size={20} className="shrink-0 text-ember" /><span><span className="font-medium text-cream">Building, not GPS.</span> Your connections see the campus spot you’re nearest — like “Laz Otti Library” — never your exact location.</span></li>
+          <li className="flex gap-3"><Handshake size={20} className="shrink-0 text-ember" /><span><span className="font-medium text-cream">Connections only.</span> Only people you’ve matched with, and never anyone you’ve blocked.</span></li>
+          <li className="flex gap-3"><Hourglass size={20} className="shrink-0 text-ember" /><span><span className="font-medium text-cream">Fades on its own.</span> It updates while dorcmeet is open and disappears two hours after your last update. Off campus just shows “Off campus”.</span></li>
+          <li className="flex gap-3"><Crosshair size={20} className="shrink-0 text-ember" /><span><span className="font-medium text-cream">Meeting up?</span> Use Precision Find in a chat — live location for both of you, only while you’re both on that screen.</span></li>
         </ul>
       </Sheet>
     </div>
@@ -273,7 +270,7 @@ function MapButton({ children, label, onClick, active }: { children: React.React
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`glass grid h-11 w-11 place-items-center rounded-2xl bg-night/80 shadow-card transition-colors ${active ? 'text-gold' : 'text-white/85 hover:text-white'}`}
+      className={`grid h-10 w-10 place-items-center rounded-full border border-line bg-surface/80 backdrop-blur-[10px] transition-colors ${active ? 'text-gold' : 'text-cream'}`}
     >
       {children}
     </motion.button>
@@ -284,43 +281,42 @@ function MeDot() {
   return (
     <span className="relative grid h-5 w-5 place-items-center">
       <motion.span className="absolute inset-0 rounded-full bg-ember" animate={{ scale: [1, 2.6], opacity: [0.55, 0] }} transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut' }} />
-      <span className="h-4 w-4 rounded-full border-2 border-white bg-ember shadow-glow" />
+      <span className="h-4 w-4 rounded-full border-2 border-cream bg-ember shadow-glow" />
     </span>
   )
 }
 
 function FriendPin({ place, group, discreet, onClick }: { place: Place; group: Friend[]; discreet: boolean; onClick: () => void }) {
-  const color = KIND_STYLE[place.kind].hot
+  const color = '#FF6B5B'
   return (
-    <motion.button
-      initial={{ scale: 0.4, opacity: 0, y: 10 }}
-      animate={{ scale: 1, opacity: 1, y: 0 }}
-      transition={spring.soft}
+    <button
       onClick={onClick}
       className="flex flex-col items-center"
+      style={{ animation: 'pinDrop .7s .2s cubic-bezier(.3,1.4,.5,1) both' }}
       aria-label={`${group.length} at ${place.name}`}
     >
-      <span className="flex items-center gap-1.5 rounded-full border bg-night/90 py-1 pl-1 pr-2.5 shadow-card backdrop-blur" style={{ borderColor: `${color}80` }}>
-        <span className="flex -space-x-2.5">
+      <span className="flex items-center gap-[5px] rounded-[14px] bg-surface/[0.92] py-1 pl-[5px] pr-[9px] shadow-[inset_0_0_0_1px_#FF6B5B,0_8px_20px_rgba(0,0,0,.5)] backdrop-blur">
+        <span className="flex -space-x-2">
           {group.slice(0, 3).map((f) => (
-            <Avatar key={f.match.id} profile={f.match.peer} size={26} blur={discreet} className="rounded-full ring-2 ring-night" />
+            <Avatar key={f.match.id} profile={f.match.peer} size={24} blur={discreet} className="rounded-full ring-2 ring-surface" />
           ))}
         </span>
-        <span className="text-[11px] font-semibold text-white">
+        <Glyph e={place.emoji} size={14} className="text-ember-300" />
+        <span className="text-[11px] font-medium text-cream">
           {place.short}
-          {group.length > 3 && <span className="text-mist"> +{group.length - 3}</span>}
+          {group.length > 3 && <span className="text-dusk-400"> +{group.length - 3}</span>}
         </span>
       </span>
       <span className="h-3 w-px" style={{ background: color }} />
       <span className="h-1.5 w-1.5 rounded-full" style={{ background: color, boxShadow: `0 0 10px ${color}` }} />
-    </motion.button>
+    </button>
   )
 }
 
 function PlaceDetails({ place, friends, hangouts, discreet, name }: { place: Place; friends: Friend[]; hangouts: Hangout[]; discreet: boolean; name: (p: MatchWithPeer['peer']) => string }) {
   return (
     <div className="space-y-5">
-      <p className="-mt-3 text-sm text-mist">{KIND_STYLE[place.kind].label}</p>
+      <p className="-mt-2 text-sm text-dusk-500">{KIND_STYLE[place.kind].label}</p>
       {friends.length > 0 ? (
         <section>
           <p className="label">Here now</p>
@@ -329,13 +325,13 @@ function PlaceDetails({ place, friends, hangouts, discreet, name }: { place: Pla
               <li key={f.match.id} className="flex items-center gap-3 rounded-2xl px-1 py-2">
                 <Avatar profile={f.match.peer} size={44} blur={discreet} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{name(f.match.peer)}</p>
-                  <p className="text-xs text-mist">Updated {ago(f.spot.at)}</p>
+                  <p className="truncate font-medium">{name(f.match.peer)}</p>
+                  <p className="text-xs text-dusk-500">Updated {ago(f.spot.at)}</p>
                 </div>
-                <Link to={`/app/chat/${f.match.id}`} className="grid h-10 w-10 place-items-center rounded-full bg-white/5 hover:bg-white/10" aria-label="Chat">
-                  <MessageCircle size={18} />
+                <Link to={`/app/chat/${f.match.id}`} className="btn-icon h-10 w-10" aria-label="Chat">
+                  <ChatCircle size={18} />
                 </Link>
-                <Link to={`/app/find/${f.match.id}`} className="grid h-10 w-10 place-items-center rounded-full bg-ember-grad text-ink" aria-label="Precision Find">
+                <Link to={`/app/find/${f.match.id}`} className="grid h-10 w-10 place-items-center rounded-full bg-ember-grad text-cocoa" aria-label="Precision Find">
                   <Crosshair size={18} />
                 </Link>
               </li>
@@ -343,7 +339,7 @@ function PlaceDetails({ place, friends, hangouts, discreet, name }: { place: Pla
           </ul>
         </section>
       ) : (
-        <p className="text-sm text-mist">None of your connections are sharing from here right now.</p>
+        <p className="text-sm text-dusk-400">None of your connections are sharing from here right now.</p>
       )}
       <AnimatePresence>
         {hangouts.length > 0 && (
@@ -354,11 +350,11 @@ function PlaceDetails({ place, friends, hangouts, discreet, name }: { place: Pla
                 const c = HANGOUT_CATEGORIES.find((x) => x.id === h.category)
                 return (
                   <li key={h.id}>
-                    <Link to="/app/hangouts" className="flex items-center gap-3 rounded-2xl border border-line bg-white/[0.03] p-3 hover:bg-white/[0.06]">
-                      <span className="text-xl">{c?.emoji ?? '🎉'}</span>
+                    <Link to="/app/hangouts" className="flex items-center gap-3 rounded-[14px] bg-cream/[0.03] p-3 shadow-[inset_0_0_0_1px_#433632] transition hover:bg-cream/[0.06]">
+                      <Glyph e={c?.emoji ?? '🎉'} size={20} className="text-ember-300" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">{h.title}</span>
-                        <span className="block text-xs text-mist">{new Date(h.starts_at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</span>
+                        <span className="block truncate text-sm font-medium">{h.title}</span>
+                        <span className="block text-xs text-dusk-500">{new Date(h.starts_at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</span>
                       </span>
                     </Link>
                   </li>
@@ -369,7 +365,7 @@ function PlaceDetails({ place, friends, hangouts, discreet, name }: { place: Pla
         )}
       </AnimatePresence>
       <Link to="/app/hangouts" className="btn-ghost w-full">
-        <Sparkles size={16} /> Host a hangout
+        <Sparkle size={16} /> Host a hangout
       </Link>
     </div>
   )

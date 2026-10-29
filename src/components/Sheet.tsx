@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useDragControls, type PanInfo } from 'framer-motion'
-import { X } from 'lucide-react'
+import { X } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { EASE_OUT, spring } from '../lib/motion'
@@ -82,7 +82,7 @@ export function Sheet({ open, onClose, title, children, wide }: Props) {
       {open && (
         <motion.div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal>
           <motion.div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-dusk-900/60 backdrop-blur-[4px]"
             onClick={onClose}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -92,7 +92,7 @@ export function Sheet({ open, onClose, title, children, wide }: Props) {
           <motion.div
             ref={panel}
             tabIndex={-1}
-            className={`relative z-10 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-[2rem] border border-line bg-surface px-5 pb-[calc(var(--safe-bottom)+20px)] pt-2 shadow-card outline-none sm:rounded-[2rem] sm:p-6 ${
+            className={`relative z-10 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-card bg-surface px-5 pb-[calc(var(--safe-bottom)+28px)] pt-2.5 shadow-[0_-20px_60px_rgba(20,6,4,.5),inset_0_1px_0_rgba(255,236,220,.06)] outline-none sm:rounded-card sm:p-6 sm:shadow-card ${
               wide ? 'sm:max-w-2xl' : 'sm:max-w-md'
             }`}
             {...motionProps}
@@ -105,16 +105,16 @@ export function Sheet({ open, onClose, title, children, wide }: Props) {
           >
             {/* the handle and title row are the drag zone, so scrolling the body never drags the sheet */}
             <div className="touch-none sm:touch-auto" onPointerDown={(e) => !desktop && controls.start(e)}>
-              <div className="flex cursor-grab justify-center pb-3 pt-1 active:cursor-grabbing sm:hidden">
-                <div className="h-1.5 w-10 rounded-full bg-white/15" />
+              <div className="flex cursor-grab justify-center pb-3.5 active:cursor-grabbing sm:hidden">
+                <div className="h-1 w-9 rounded-sm bg-dusk-700" />
               </div>
               {title && (
-                <div className="mb-5 flex items-center justify-between gap-4">
-                  <h2 className="h-display text-[1.75rem] leading-tight">{title}</h2>
+                <div className="mb-3 flex items-center justify-between gap-4">
+                  <h2 className="font-display text-[28px] font-normal leading-[1.02] tracking-[-0.01em]">{title}</h2>
                   <button
                     onClick={onClose}
                     onPointerDown={(e) => e.stopPropagation()}
-                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/5 text-mist transition hover:bg-white/10 hover:text-white"
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-cream/[0.06] text-dusk-400 transition hover:bg-cream/10 hover:text-cream"
                     aria-label="Close"
                   >
                     <X size={18} />

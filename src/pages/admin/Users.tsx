@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Ban, Search, ShieldCheck, UserPlus } from 'lucide-react'
+import { MagnifyingGlass, Prohibit, ShieldCheck, UserPlus } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { adminApi, type AdminUser } from '../../lib/admin'
 import { ago, isOnline, timeAgo } from '../../lib/util'
@@ -77,12 +77,12 @@ export default function Users() {
       </div>
 
       <div className="relative mt-6">
-        <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-mist" />
+        <MagnifyingGlass size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-mist" />
         <input className="input pl-11" placeholder="Search name, alias, email or course" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <div className="scrollbar-none -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
         {FILTERS.map((f) => (
-          <button key={f.id} onClick={() => setFilter(f.id)} className={`chip relative shrink-0 ${filter === f.id ? 'text-ink' : ''}`}>
+          <button key={f.id} onClick={() => setFilter(f.id)} className={`chip relative shrink-0 ${filter === f.id ? 'text-cocoa' : ''}`}>
             {filter === f.id && <motion.span layoutId="user-filter" className="absolute inset-0 rounded-full bg-gold" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />}
             <span className="relative">{f.label}</span>
           </button>
@@ -110,7 +110,7 @@ export default function Users() {
               </thead>
               <tbody>
                 {rows.map((u, i) => (
-                  <motion.tr key={u.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: Math.min(i, 12) * 0.02 }} onClick={() => setViewing(u)} className="cursor-pointer border-b border-line/60 last:border-0 hover:bg-white/[0.04]">
+                  <motion.tr key={u.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: Math.min(i, 12) * 0.02 }} onClick={() => setViewing(u)} className="cursor-pointer border-b border-line/60 last:border-0 hover:bg-cream/[0.04]">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <Mini id={u.id} name={u.first_name} photo={u.photo} />
@@ -125,7 +125,7 @@ export default function Users() {
                     <td className="px-4 py-3 text-right tabular-nums">{u.matches}</td>
                     <td className={`px-4 py-3 text-right tabular-nums ${u.reports_against ? 'font-semibold text-ember' : 'text-mist'}`}>{u.reports_against}</td>
                     <td className="px-4 py-3">
-                      {u.suspended ? <span className="chip border-ember/30 bg-ember/10 py-1 text-xs text-ember"><Ban size={12} /> Suspended</span> : !u.onboarded ? <span className="chip py-1 text-xs">Setup</span> : <span className="chip py-1 text-xs text-mint">Active</span>}
+                      {u.suspended ? <span className="chip border-ember/30 bg-ember/10 py-1 text-xs text-ember"><Prohibit size={12} /> Suspended</span> : !u.onboarded ? <span className="chip py-1 text-xs">Setup</span> : <span className="chip py-1 text-xs text-mint">Active</span>}
                     </td>
                   </motion.tr>
                 ))}

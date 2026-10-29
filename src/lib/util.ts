@@ -37,6 +37,16 @@ export function clockTime(iso: string) {
 }
 
 /** Deterministic gradient for avatar fallbacks. */
+/** warm photo stand-ins from the 2026 palette, picked per person so a card always looks the same */
+export const TONES = [
+  'radial-gradient(120% 90% at 30% 15%, hsl(12 85% 62%), hsl(352 60% 32%) 60%, hsl(345 40% 14%))',
+  'radial-gradient(120% 90% at 70% 15%, hsl(38 95% 62%), hsl(16 70% 40%) 58%, hsl(350 40% 15%))',
+  'radial-gradient(120% 90% at 30% 20%, hsl(168 55% 52%), hsl(195 45% 26%) 60%, hsl(220 30% 13%))',
+  'radial-gradient(120% 90% at 65% 12%, hsl(330 70% 64%), hsl(350 55% 34%) 58%, hsl(345 40% 14%))',
+  'radial-gradient(120% 90% at 40% 15%, hsl(24 90% 60%), hsl(40 80% 38%) 60%, hsl(20 40% 13%))',
+]
+export const toneFor = (id: string) => TONES[hueFor(id) % TONES.length]
+
 export function hueFor(id: string) {
   let h = 0
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 360

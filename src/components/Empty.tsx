@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion'
 import type { ReactNode } from 'react'
+import { Glyph } from './Glyph'
 
 export function Empty({ emoji, title, body, action }: { emoji: string; title: string; body: string; action?: ReactNode }) {
   return (
@@ -9,13 +10,13 @@ export function Empty({ emoji, title, body, action }: { emoji: string; title: st
       className="mx-auto flex max-w-sm flex-col items-center px-6 py-16 text-center"
     >
       <motion.div
-        className="mb-5 grid h-20 w-20 place-items-center rounded-[1.75rem] border border-line bg-white/[0.04] text-4xl"
+        className="mb-5 grid h-[72px] w-[72px] place-items-center rounded-[22px] bg-surface text-gold shadow-edge"
         animate={{ y: [0, -6, 0], rotate: [0, -4, 0] }}
         transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
       >
-        {emoji}
+        <Glyph e={emoji} size={32} />
       </motion.div>
-      <h3 className="h-display text-3xl">{title}</h3>
+      <h3 className="h-display text-[28px] leading-tight">{title}</h3>
       <p className="mt-2 text-mist">{body}</p>
       {action && <div className="mt-6">{action}</div>}
     </motion.div>

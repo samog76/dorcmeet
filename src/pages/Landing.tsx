@@ -1,214 +1,162 @@
-import { motion, useScroll, useTransform } from 'framer-motion'
-import { ArrowRight, EyeOff, Heart, MapPin, MessageCircle, Phone, ShieldCheck, UsersRound } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { ArrowRight, Bird, Books, ChatCircle, EyeSlash, MapPin, NavigationArrow, Phone, SealCheck, ShieldCheck, StarFour, UsersThree } from '@phosphor-icons/react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Aurora } from '../components/Aurora'
 import { LogoMark, Wordmark } from '../components/Logo'
 
-const FLOATERS = [
-  { text: '📚 Study buddy', x: '-8%', y: '12%', d: 0 },
-  { text: '🕊️ Vespers together?', x: '70%', y: '6%', d: 0.6 },
-  { text: '🤫 Secret crush', x: '76%', y: '62%', d: 1.2 },
-  { text: '📍 12 m away', x: '-12%', y: '70%', d: 1.8 },
-]
-
 const FEATURES = [
-  { icon: EyeOff, title: 'Discreet by design', body: 'Aliases, blurred photos until you connect, and a one-tap disguise that turns the app into a study planner.', tint: 'from-iris/30' },
-  { icon: Heart, title: 'Secret crush', body: 'Hold up to three secret crushes. Nobody finds out — unless it’s mutual.', tint: 'from-ember/30' },
-  { icon: MapPin, title: 'Precision Find', body: 'Meeting at the library? A live compass points you to each other, metre by metre. Only while you both allow it.', tint: 'from-gold/30' },
-  { icon: Phone, title: 'Chat, voice & video', body: 'Real-time messages, typing indicators, and peer-to-peer calls without swapping numbers.', tint: 'from-mint/25' },
-  { icon: UsersRound, title: 'Hangouts', body: 'Study jams, food runs, fellowship circles. A normal reason to meet new people in public.', tint: 'from-iris/30' },
-  { icon: ShieldCheck, title: 'Safe & respectful', body: 'Babcock emails only, verified by code. Block & report anywhere, public meet spots, Sabbath-aware by default.', tint: 'from-mint/25' },
+  { icon: EyeSlash, title: 'Discreet by design', body: 'Aliases, blurred photos until you connect, and a one-tap disguise that turns the app into a study planner.' },
+  { icon: StarFour, title: 'Secret crush', body: 'Hold up to three secret crushes. Nobody finds out — unless it’s mutual.' },
+  { icon: MapPin, title: 'Precision Find', body: 'Meeting at the library? A live compass points you to each other, metre by metre. Only while you both allow it.' },
+  { icon: Phone, title: 'Chat, voice & video', body: 'Real-time messages, typing indicators, and peer-to-peer calls without swapping numbers.' },
+  { icon: UsersThree, title: 'Hangouts', body: 'Study jams, food runs, fellowship circles. A normal reason to meet new people in public.' },
+  { icon: ShieldCheck, title: 'Safe & respectful', body: 'Babcock emails only, verified by code. Block & report anywhere, public meet spots, Sabbath-aware by default.' },
 ]
 
-function PhoneMock() {
-  const cards = [
-    { name: 'Tomi', meta: '300L · Software Eng', hue: 12, tag: '📚 Study' },
-    { name: 'Ada', meta: '200L · Nursing', hue: 265, tag: '🕊️ Fellowship' },
-    { name: 'Dami', meta: '400L · Law', hue: 38, tag: '🤝 Friends' },
-  ]
+const scrollTimelines = typeof CSS !== 'undefined' && CSS.supports?.('animation-timeline: view()')
+
+/** Rises into view as you scroll: CSS scroll timeline where supported, Framer whileInView otherwise. */
+function ScrollRise({ children, className = '' }: { children: ReactNode; className?: string }) {
+  if (scrollTimelines) return <div className={`sd-rise ${className}`}>{children}</div>
   return (
-    <div className="relative mx-auto h-[520px] w-[280px] rounded-[3rem] border border-white/10 bg-night p-3 shadow-card sm:h-[580px] sm:w-[300px]">
-      <div className="absolute left-1/2 top-3 h-6 w-24 -translate-x-1/2 rounded-full bg-ink" />
-      <div className="relative h-full w-full overflow-hidden rounded-[2.4rem] bg-ink">
-        {cards.map((c, i) => (
-          <motion.div
-            key={c.name}
-            className="absolute inset-x-3 bottom-20 top-12 overflow-hidden rounded-[1.8rem] border border-line"
-            style={{ background: `radial-gradient(120% 90% at 30% 15%, hsl(${c.hue} 75% 58%), hsl(${(c.hue + 50) % 360} 60% 18%) 75%)`, zIndex: 3 - i }}
-            initial={{ y: 40 + i * 12, scale: 1 - i * 0.05, opacity: 0 }}
-            animate={
-              i === 0
-                ? { x: [0, 0, 260, 0, 0], rotate: [0, 0, 18, 0, 0], opacity: [1, 1, 0, 0, 1], scale: [1, 1, 1, 0.94, 1], y: 0 }
-                : { y: i * 12, scale: 1 - i * 0.05, opacity: 1 }
-            }
-            transition={i === 0 ? { duration: 5, times: [0, 0.45, 0.6, 0.61, 1], repeat: Infinity, delay: 1 } : { delay: 0.3 + i * 0.15 }}
-          >
-            <div className={`absolute inset-x-0 top-[18%] text-center font-display text-[7rem] leading-none text-white/90 ${i === 0 ? '' : 'opacity-0'}`}>{c.name[0]}</div>
-            <div className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-4 pt-16 ${i === 0 ? '' : 'opacity-0'}`}>
-              <p className="font-display text-3xl">{c.name}</p>
-              <p className="text-xs text-white/70">{c.meta}</p>
-              <span className="chip mt-2 bg-black/30 py-1 text-xs">{c.tag}</span>
-            </div>
-          </motion.div>
-        ))}
-        <div className="absolute inset-x-0 bottom-4 z-10 flex items-center justify-center gap-4">
-          {['✕', '🤫', '♥'].map((s, i) => (
-            <motion.div
-              key={s}
-              className={`grid place-items-center rounded-full border border-line bg-night/90 backdrop-blur ${i === 1 ? 'h-11 w-11 text-base' : 'h-13 w-13 text-xl'}`}
-              style={{ width: i === 1 ? 44 : 52, height: i === 1 ? 44 : 52, color: i === 2 ? '#4FE3C1' : i === 0 ? '#A9A3C2' : undefined }}
-              animate={i === 2 ? { scale: [1, 1, 1.2, 1, 1] } : undefined}
-              transition={{ duration: 5, times: [0, 0.4, 0.48, 0.56, 1], repeat: Infinity, delay: 1 }}
-            >
-              {s}
-            </motion.div>
-          ))}
-        </div>
-      </div>
-    </div>
+    <motion.div className={className} initial={{ opacity: 0, y: 18, filter: 'blur(4px)' }} whileInView={{ opacity: 1, y: 0, filter: 'blur(0px)' }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 0.6, ease: [0.2, 0.9, 0.2, 1] }}>
+      {children}
+    </motion.div>
   )
 }
 
-export default function Landing() {
-  const { scrollYProgress } = useScroll()
-  const heroY = useTransform(scrollYProgress, [0, 0.3], [0, -80])
-  const heroOpacity = useTransform(scrollYProgress, [0, 0.25], [1, 0.2])
+const FLOATERS = [
+  { icon: Books, text: 'Study buddy', pos: 'left-[4%] top-[18%]', delay: 1.1, float: 5, accent: false },
+  { icon: Bird, text: 'Vespers together?', pos: 'right-[2%] top-[8%]', delay: 1.25, float: 6, accent: false },
+  { icon: StarFour, text: 'Secret crush', pos: 'right-[6%] bottom-[14%]', delay: 1.4, float: 5.5, accent: true },
+  { icon: MapPin, text: '12 m away', pos: 'left-[8%] bottom-[8%]', delay: 1.55, float: 4.8, accent: false },
+]
 
+export default function Landing() {
   return (
-    <div className="noise relative min-h-dvh overflow-x-hidden bg-ink">
+    <div className="relative min-h-dvh overflow-x-hidden bg-ink">
       <Aurora />
-      <header className="relative z-20 mx-auto flex max-w-6xl items-center justify-between px-5 pt-[calc(var(--safe-top)+20px)] sm:px-8">
-        <Link to="/" className="flex items-center gap-2.5">
-          <LogoMark size={32} />
-          <Wordmark />
+      <header className="relative z-20 mx-auto flex max-w-[1080px] items-center justify-between px-[22px] pb-4 pt-[calc(var(--safe-top)+16px)]">
+        <Link to="/" className="flex items-center gap-[9px]">
+          <LogoMark size={28} animate={false} />
+          <Wordmark className="text-[27px]" />
         </Link>
-        <Link to="/auth" className="btn-ghost px-4 py-2 text-sm">
-          Sign in
-        </Link>
+        <Link to="/auth" className="btn-ghost">Sign in</Link>
       </header>
 
       {/* hero */}
-      <section className="relative z-10 mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-12 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:pt-20">
-        <motion.div style={{ y: heroY, opacity: heroOpacity }}>
-          <motion.p
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="chip mb-6 border-gold/30 bg-gold/10 text-gold"
-          >
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-gold" /> Made for Babcock University
-          </motion.p>
-          <h1 className="h-display text-[3.4rem] leading-[0.95] sm:text-7xl lg:text-[5.6rem]">
-            {['Meet', 'people,'].map((w, i) => (
-              <motion.span key={w} className="mr-4 inline-block" initial={{ opacity: 0, y: 40, rotate: 4 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ delay: 0.1 + i * 0.1, type: 'spring', stiffness: 120, damping: 16 }}>
-                {w}
-              </motion.span>
-            ))}
-            <br />
-            <motion.span className="inline-block italic text-grad" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35, type: 'spring', stiffness: 120, damping: 16 }}>
-              quietly.
-            </motion.span>
+      <section className="relative z-10 mx-auto grid max-w-[1080px] grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-center gap-9 px-[22px] pb-10 pt-7">
+        <div>
+          <span className="inline-flex animate-[rise_.6s_.05s_both] items-center gap-[7px] rounded-full px-[11px] py-1 text-xs font-medium text-gold shadow-[inset_0_0_0_1px_rgba(255,181,71,.5)]">
+            <span className="h-1.5 w-1.5 rounded-full bg-ember shadow-[0_0_8px_#FF6B5B]" style={{ animation: 'breathe 1.8s infinite' }} />
+            Made for Babcock University
+          </span>
+          <h1 className="mt-[22px] font-display text-[68px] font-normal leading-[0.92] tracking-[-0.02em]">
+            <span className="block overflow-hidden pb-1">
+              <span className="block" style={{ animation: 'riseMask .9s .12s cubic-bezier(.2,.9,.2,1) both' }}>Meet people,</span>
+            </span>
+            <span className="block overflow-hidden pb-1.5">
+              <span className="text-grad block" style={{ animation: 'riseMask .9s .24s cubic-bezier(.2,.9,.2,1) both' }}>quietly.</span>
+            </span>
           </h1>
-          <motion.p className="mt-6 max-w-lg text-lg leading-relaxed text-mist" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.55 }}>
+          <p className="mt-[18px] text-base leading-[1.6] text-dusk-300 [text-wrap:pretty]" style={{ animation: 'rise .7s .45s both' }}>
             Friends outside your hall, a study buddy for the library, someone to sit with at vespers — and maybe something more. Subtle, safe, and only for Babcockians.
-          </motion.p>
-          <motion.div className="mt-9 flex flex-wrap gap-3" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7 }}>
-            <Link to="/auth" className="btn-primary px-7 py-4 text-base">
-              Get started <ArrowRight size={18} />
+          </p>
+          <div className="mt-[26px] flex flex-wrap gap-2.5" style={{ animation: 'rise .7s .55s both' }}>
+            <Link to="/auth?mode=signup" className="btn-primary h-11 px-5 text-[15px] shadow-[0_0_32px_-10px_#FF6B5B]">
+              Get started <ArrowRight size={16} />
             </Link>
-            <Link to="/auth" className="btn-ghost px-7 py-4 text-base">
-              I have an account
-            </Link>
-          </motion.div>
-          <motion.div className="mt-10 flex items-center gap-6 text-sm text-mist" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 }}>
-            <span className="flex items-center gap-2"><EyeOff size={16} className="text-iris" /> Quick hide</span>
-            <span className="flex items-center gap-2"><ShieldCheck size={16} className="text-mint" /> Verified students</span>
-            <span className="hidden items-center gap-2 sm:flex"><MessageCircle size={16} className="text-gold" /> No numbers needed</span>
-          </motion.div>
-        </motion.div>
+            <Link to="/auth" className="btn-ghost h-11 px-[18px] text-[15px]">I have an account</Link>
+          </div>
+          <div className="mt-[26px] flex flex-wrap gap-[18px] text-[13px] text-dusk-400" style={{ animation: 'fadeIn .8s .75s both' }}>
+            <span className="flex items-center gap-1.5"><EyeSlash size={16} className="text-ember" />Quick hide</span>
+            <span className="flex items-center gap-1.5"><SealCheck size={16} className="text-ember" />Verified students</span>
+            <span className="flex items-center gap-1.5"><ChatCircle size={16} className="text-ember" />No numbers needed</span>
+          </div>
+        </div>
 
-        <motion.div className="relative" initial={{ opacity: 0, scale: 0.92, y: 30 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ delay: 0.25, type: 'spring', stiffness: 80, damping: 16 }}>
-          <PhoneMock />
-          {FLOATERS.map((f) => (
-            <motion.div
-              key={f.text}
-              className="glass absolute hidden whitespace-nowrap rounded-2xl px-4 py-2.5 text-sm font-semibold shadow-card sm:block"
-              style={{ left: f.x, top: f.y }}
-              initial={{ opacity: 0, scale: 0.6 }}
-              animate={{ opacity: 1, scale: 1, y: [0, -10, 0] }}
-              transition={{ opacity: { delay: 0.8 + f.d * 0.3 }, scale: { delay: 0.8 + f.d * 0.3 }, y: { duration: 4, repeat: Infinity, delay: f.d } }}
+        {/* the logo's two rings, drawn large: two people, one overlap */}
+        <div className="relative grid h-[300px] place-items-center">
+          <div className="absolute h-[280px] w-[280px] rounded-full bg-[radial-gradient(circle,rgba(255,107,91,.22),transparent_65%)]" style={{ animation: 'breathe 4s infinite' }} />
+          <svg width="300" height="220" viewBox="0 0 300 220" className="relative overflow-visible" aria-hidden>
+            <circle cx="112" cy="110" r="76" fill="none" stroke="#FF6B5B" strokeWidth="3" style={{ animation: 'ringL 1.4s .3s cubic-bezier(.2,.9,.2,1) both' }} />
+            <circle cx="188" cy="110" r="76" fill="none" stroke="#FFB547" strokeWidth="3" opacity=".85" style={{ animation: 'ringR 1.4s .3s cubic-bezier(.2,.9,.2,1) both' }} />
+          </svg>
+          {FLOATERS.map(({ icon: I, text, pos, delay, float, accent }) => (
+            <span
+              key={text}
+              className={`absolute ${pos} inline-flex items-center gap-1.5 rounded-full px-[11px] py-1 text-xs font-medium ${accent ? 'bg-gold/15 text-gold-300 shadow-[inset_0_0_0_1px_rgba(255,181,71,.35)]' : 'bg-cream/[0.08] text-dusk-200 shadow-[inset_0_0_0_1px_rgba(255,236,220,.1)]'}`}
+              style={{ animation: `rise .6s ${delay}s both, float ${float}s ${delay + 0.6}s ease-in-out infinite` }}
             >
-              {f.text}
-            </motion.div>
-          ))}
-        </motion.div>
-      </section>
-
-      {/* features */}
-      <section className="relative z-10 mx-auto max-w-6xl px-5 pb-24 sm:px-8">
-        <motion.h2 className="h-display max-w-2xl text-4xl sm:text-5xl" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
-          Campus life is loud. <span className="italic text-mist">Your connections don’t have to be.</span>
-        </motion.h2>
-        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((f, i) => (
-            <motion.div
-              key={f.title}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-60px' }}
-              transition={{ delay: (i % 3) * 0.08, type: 'spring', stiffness: 120, damping: 18 }}
-              whileHover={{ y: -6 }}
-              className={`group relative overflow-hidden rounded-[2rem] border border-line bg-gradient-to-br ${f.tint} to-transparent p-6`}
-            >
-              <div className="grid h-12 w-12 place-items-center rounded-2xl border border-line bg-ink/60">
-                <f.icon size={22} />
-              </div>
-              <h3 className="h-display mt-5 text-2xl">{f.title}</h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-mist">{f.body}</p>
-            </motion.div>
+              <I size={13} weight={accent ? 'fill' : 'regular'} />
+              {text}
+            </span>
           ))}
         </div>
       </section>
 
-      {/* radar band */}
-      <section className="relative z-10 mx-auto max-w-6xl px-5 pb-24 sm:px-8">
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="grid items-center gap-10 overflow-hidden rounded-[2.5rem] border border-line bg-surface/70 p-8 sm:p-12 lg:grid-cols-2"
-        >
-          <div>
-            <p className="label text-gold">Precision Find</p>
-            <h3 className="h-display text-4xl sm:text-5xl">“I’m by the library entrance.” <span className="italic text-mist">Which one?</span></h3>
-            <p className="mt-4 text-mist">
-              Open Find together and a live compass guides you through the crowd — distance in metres, a gentle buzz as you get closer, and a screen flash so you can spot each other.
-            </p>
-          </div>
-          <div className="relative mx-auto grid aspect-square w-full max-w-xs place-items-center">
-            {[0, 1, 2, 3].map((i) => (
-              <motion.span key={i} className="absolute rounded-full border border-gold/30" style={{ width: '100%', height: '100%' }} animate={{ scale: [0.2, 1], opacity: [0.8, 0] }} transition={{ duration: 3.2, repeat: Infinity, delay: i * 0.8, ease: 'easeOut' }} />
-            ))}
-            <motion.div className="absolute h-1/2 w-1/2 origin-bottom-right" style={{ right: '50%', bottom: '50%', background: 'conic-gradient(from 270deg at 100% 100%, transparent 0deg, rgba(255,181,71,.25) 70deg, transparent 90deg)' }} animate={{ rotate: 360 }} transition={{ duration: 4, repeat: Infinity, ease: 'linear' }} />
-            <div className="relative grid h-16 w-16 place-items-center rounded-full bg-ember-grad shadow-glow">
-              <MapPin className="text-ink" />
-            </div>
-            <motion.span className="absolute h-4 w-4 rounded-full bg-iris shadow-[0_0_20px_#8B7CFF]" animate={{ x: [60, 40, 20], y: [-70, -45, -25] }} transition={{ duration: 6, repeat: Infinity, repeatType: 'reverse' }} />
-          </div>
-        </motion.div>
+      {/* why */}
+      <section className="relative z-10 mx-auto max-w-[1080px] px-[22px] pb-5 pt-[30px]">
+        <ScrollRise>
+          <h2 className="max-w-[560px] font-display text-[28px] font-normal leading-[1.02] tracking-[-0.02em] [text-wrap:pretty]">
+            Campus life is loud. <span className="text-dusk-500">Your connections don’t have to be.</span>
+          </h2>
+        </ScrollRise>
+        <div className="mt-7 grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-x-8 gap-y-[26px]">
+          {FEATURES.map(({ icon: I, title, body }) => (
+            <ScrollRise key={title} className="flex gap-3.5">
+              <span className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[14px] bg-ember/[0.07] text-ember shadow-[inset_0_0_0_1px_#5E2620]">
+                <I size={19} />
+              </span>
+              <div>
+                <h5 className="mb-1 text-base font-semibold">{title}</h5>
+                <p className="text-[13.5px] leading-[1.55] text-dusk-400">{body}</p>
+              </div>
+            </ScrollRise>
+          ))}
+        </div>
       </section>
 
-      <section className="relative z-10 mx-auto max-w-3xl px-5 pb-28 text-center sm:px-8">
-        <motion.h2 className="h-display text-5xl sm:text-6xl" initial={{ opacity: 0, scale: 0.95 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }}>
-          Your people are <span className="italic text-grad">already here.</span>
-        </motion.h2>
-        <Link to="/auth" className="btn-primary mt-8 px-8 py-4 text-base">
-          Join dorcmeet <ArrowRight size={18} />
+      {/* Precision Find band */}
+      <section className="relative z-10 mt-10 bg-[radial-gradient(90%_120%_at_85%_50%,#B8442F,#6A2420_70%)] px-[22px] py-10">
+        <div className="mx-auto grid max-w-[1080px] grid-cols-[repeat(auto-fit,minmax(260px,1fr))] items-center gap-[30px]">
+          <ScrollRise>
+            <p className="mb-2 text-[10px] uppercase tracking-[0.12em] text-ember-300">Precision Find</p>
+            <h3 className="font-display text-[26px] font-normal leading-[1.02] tracking-[-0.02em]">
+              “I’m by the library entrance.” <span className="text-ember-300">Which one?</span>
+            </h3>
+            <p className="mt-3 text-sm text-dusk-300">
+              Open Find together and a live compass guides you through the crowd — distance in metres, a gentle buzz as you get closer, and a screen flash so you can spot each other.
+            </p>
+          </ScrollRise>
+          <div className="relative grid h-[220px] place-items-center" aria-hidden>
+            {[0, 1.06, 2.13].map((d) => (
+              <span key={d} className="absolute h-[220px] w-[220px] rounded-full border border-ember-300" style={{ animation: `ringPulse 3.2s ${d}s infinite ease-out` }} />
+            ))}
+            <span className="absolute h-[220px] w-[220px] rounded-full bg-[conic-gradient(from_0deg,transparent_0deg,rgba(255,183,159,.3)_60deg,transparent_80deg)]" style={{ animation: 'spin 4s linear infinite' }} />
+            <span className="relative grid h-14 w-14 place-items-center rounded-full bg-section text-ember-200 shadow-[0_0_0_1px_#FFB79F,0_0_30px_#FF6B5B]">
+              <NavigationArrow size={24} weight="fill" className="rotate-45" />
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* join */}
+      <section className="relative z-10 mx-auto max-w-[720px] px-[22px] pb-[60px] pt-[54px]">
+        <ScrollRise>
+          <h2 className="font-display text-4xl font-normal leading-[1.02] tracking-[-0.01em]">
+            Your people are <span className="text-grad">already here.</span>
+          </h2>
+        </ScrollRise>
+        <Link to="/auth?mode=signup" className="btn-primary mt-5 h-11 px-5 text-[15px]">
+          Join dorcmeet <ArrowRight size={16} />
         </Link>
-        <p className="mt-10 text-xs text-mist/70">
+        <p className="mt-[34px] text-[11px] leading-relaxed text-dusk-600">
           dorcmeet is an independent student project and is not affiliated with or endorsed by Babcock University. Please keep to the Student Handbook.
         </p>
-        <p className="mt-3 text-xs text-mist/70">
-          Questions, payments or safety concerns: <a href="mailto:support@dorcmeet.com" className="text-mist underline-offset-2 hover:text-white hover:underline">support@dorcmeet.com</a>
+        <p className="mt-2 text-[11px] text-dusk-600">
+          Questions, payments or safety concerns: <a href="mailto:support@dorcmeet.com" className="text-dusk-400 underline-offset-2 hover:text-cream hover:underline">support@dorcmeet.com</a>
         </p>
       </section>
     </div>

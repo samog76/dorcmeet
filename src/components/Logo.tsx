@@ -12,14 +12,15 @@ export function LogoMark({ size = 28, animate = true }: { size?: number; animate
           <stop offset="1" stopColor="#FFB547" />
         </linearGradient>
       </defs>
+      {/* the two rings drift ±1.5px towards and away from each other every 3.2s */}
       <motion.circle
-        cx="26" cy="32" r="13" fill="none" stroke={`url(#${grad})`} strokeWidth="5"
-        animate={animate ? { x: [-2, 1, -2] } : undefined}
+        cx="26" cy="32" r="13" fill="none" stroke={`url(#${grad})`} strokeWidth="4.5"
+        animate={animate ? { x: [-1.5, 1.5, -1.5] } : undefined}
         transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
       />
       <motion.circle
-        cx="38" cy="32" r="13" fill="none" stroke="#8B7CFF" strokeWidth="5" opacity={0.9}
-        animate={animate ? { x: [2, -1, 2] } : undefined}
+        cx="38" cy="32" r="13" fill="none" stroke="#FFB547" strokeWidth="4.5" opacity={0.9}
+        animate={animate ? { x: [1.5, -1.5, 1.5] } : undefined}
         transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
       />
     </svg>
@@ -28,8 +29,8 @@ export function LogoMark({ size = 28, animate = true }: { size?: number; animate
 
 export function Wordmark({ className = '' }: { className?: string }) {
   return (
-    <span className={`font-display text-[1.65rem] leading-none tracking-tight ${className}`}>
-      dorc<span className="italic text-grad">meet</span>
+    <span className={`font-display text-[25px] leading-none tracking-[-0.01em] ${className}`}>
+      dorc<span className="text-grad">meet</span>
     </span>
   )
 }

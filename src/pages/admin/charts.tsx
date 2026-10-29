@@ -59,7 +59,7 @@ export function TrendChart({ data, lines, title }: { data: Point[]; lines: Line[
               <span className="h-0.5 w-4 rounded-full" style={{ background: l.color }} /> {l.label}
             </span>
           ))}
-          <button onClick={() => setTable(!table)} className="text-xs font-semibold text-mist underline-offset-4 hover:text-white hover:underline">
+          <button onClick={() => setTable(!table)} className="text-xs font-semibold text-mist underline-offset-4 hover:text-cream hover:underline">
             {table ? 'Chart' : 'Table'}
           </button>
         </div>
@@ -123,7 +123,7 @@ export function TrendChart({ data, lines, title }: { data: Point[]; lines: Line[
                 {lines.map((l) => (
                   <p key={l.key} className="mt-1 flex items-center gap-2 text-mist">
                     <span className="h-2 w-2 rounded-full" style={{ background: l.color }} /> {l.label}
-                    <span className="ml-auto pl-3 font-semibold tabular-nums text-white">{data[hover][l.key]}</span>
+                    <span className="ml-auto pl-3 font-semibold tabular-nums text-cream">{data[hover][l.key]}</span>
                   </p>
                 ))}
               </motion.div>
@@ -150,13 +150,13 @@ export function BarList({ title, rows, labels }: { title: string; rows: { label:
           {rows.map((r, i) => (
             <li key={r.label} onPointerEnter={() => setHover(r.label)} onPointerLeave={() => setHover(null)} className="group">
               <div className="flex items-baseline justify-between text-sm">
-                <span className={hover === r.label ? 'text-white' : 'text-white/80'}>{labels?.[r.label] ?? r.label}</span>
+                <span className={hover === r.label ? 'text-cream' : 'text-cream/80'}>{labels?.[r.label] ?? r.label}</span>
                 <span className="tabular-nums text-mist">
-                  <span className="font-semibold text-white">{r.value}</span>
+                  <span className="font-semibold text-cream">{r.value}</span>
                   {hover === r.label && <span className="ml-1.5">· {Math.round((r.value / Math.max(1, total)) * 100)}%</span>}
                 </span>
               </div>
-              <div className="mt-1.5 h-2 rounded-full bg-white/[0.04]">
+              <div className="mt-1.5 h-2 rounded-full bg-cream/[0.04]">
                 <motion.div
                   className="h-full rounded-full"
                   style={{ background: SERIES.amber, opacity: hover && hover !== r.label ? 0.45 : 1 }}

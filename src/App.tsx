@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { AnimatePresence, MotionConfig } from 'framer-motion'
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { Prohibit, Wrench } from '@phosphor-icons/react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ToastProvider } from './context/ToastContext'
 import { DiscreetProvider, useDiscreet } from './context/DiscreetContext'
@@ -59,9 +60,9 @@ function Suspended({ onSignOut }: { onSignOut: () => void }) {
   return (
     <div className="grid min-h-dvh place-items-center bg-ink px-6 text-center">
       <div className="max-w-sm">
-        <p className="text-4xl">⛔</p>
-        <h1 className="h-display mt-4 text-4xl">Account suspended</h1>
-        <p className="mt-2 text-mist">Your dorcmeet account has been suspended after a review of reports. If you think this is a mistake, email <a href="mailto:support@dorcmeet.com" className="text-white underline underline-offset-2">support@dorcmeet.com</a>.</p>
+        <span className="mx-auto grid h-[72px] w-[72px] place-items-center rounded-[22px] bg-surface text-gold shadow-edge"><Prohibit size={32} /></span>
+        <h1 className="h-display mt-4 text-[38px] leading-[1.02]">Account suspended</h1>
+        <p className="mt-2 text-dusk-400">Your dorcmeet account has been suspended after a review of reports. If you think this is a mistake, email <a href="mailto:support@dorcmeet.com" className="text-cream underline underline-offset-2">support@dorcmeet.com</a>.</p>
         <button className="btn-ghost mt-6" onClick={onSignOut}>Sign out</button>
       </div>
     </div>
@@ -72,9 +73,9 @@ function ProfileMissing({ onRetry, onSignOut }: { onRetry: () => void; onSignOut
   return (
     <div className="grid min-h-dvh place-items-center bg-ink px-6 text-center">
       <div className="max-w-sm">
-        <p className="text-4xl">🛠️</p>
-        <h1 className="h-display mt-4 text-4xl">Almost there</h1>
-        <p className="mt-2 text-mist">You’re signed in, but your profile isn’t ready yet. Give it a moment and try again.</p>
+        <span className="mx-auto grid h-[72px] w-[72px] place-items-center rounded-[22px] bg-surface text-gold shadow-edge"><Wrench size={32} /></span>
+        <h1 className="h-display mt-4 text-[38px] leading-[1.02]">Almost there</h1>
+        <p className="mt-2 text-dusk-400">You’re signed in, but your profile isn’t ready yet. Give it a moment and try again.</p>
         <div className="mt-6 flex justify-center gap-2">
           <button className="btn-primary" onClick={onRetry}>Try again</button>
           <button className="btn-ghost" onClick={onSignOut}>Sign out</button>

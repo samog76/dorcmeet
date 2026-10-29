@@ -33,7 +33,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   ? 'border-ember/40 bg-ember/15 text-ember'
                   : t.tone === 'success'
                     ? 'border-mint/30 bg-mint/10 text-mint'
-                    : 'border-line bg-card/90 text-white'
+                    : 'border-line bg-card/90 text-cream'
               }`}
             >
               {t.text}

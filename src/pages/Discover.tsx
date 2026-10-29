@@ -1,7 +1,8 @@
-import { AnimatePresence, motion } from 'framer-motion'
-import { Crown, Heart, Lock, RotateCcw, SlidersHorizontal, Undo2, X } from 'lucide-react'
+import { AnimatePresence, motion, useMotionValue } from 'framer-motion'
+import { ArrowCounterClockwise, ArrowUUpLeft, CrownSimple, EnvelopeSimpleOpen, Heart, LockSimple, SlidersHorizontal, StarFour, X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useVtNavigate } from '../hooks/useVtNavigate'
 import { supabase } from '../lib/supabase'
 import type { Intent, Profile } from '../lib/types'
 import { ALL_HALLS, INTENTS, INTERESTS, LEVELS, SCHOOLS } from '../lib/campus'
@@ -12,11 +13,12 @@ import { useInbox } from '../context/InboxContext'
 import { useToast } from '../context/ToastContext'
 import { SwipeCard, type SwipeCardHandle, type SwipeDir } from '../components/SwipeCard'
 import { Sheet } from '../components/Sheet'
-import { ProfileDetails } from '../components/ProfileDetails'
+import { ProfileOverlay } from '../components/ProfileOverlay'
 import { MatchCelebration } from '../components/MatchCelebration'
 import { Empty } from '../components/Empty'
 import { Spinner } from '../components/Spinner'
 import { PageHeader } from '../components/PageHeader'
+import { Glyph } from '../components/Glyph'
 
 interface Filters { level: number | null; faculty: string | null; hall: string | null; interest: string | null }
 const NO_FILTERS: Filters = { level: null, faculty: null, hall: null, interest: null }
@@ -42,6 +44,8 @@ export default function Discover() {
   const plus = isPlus(profile)
   const activeFilters = plus ? Object.values(filters).filter((v) => v !== null).length : 0
   const top = useRef<SwipeCardHandle>(null)
+  const pull = useMotionValue(0)
+  const vtNavigate = useVtNavigate()
   const seen = useRef(new Set<string>())
   const fetching = useRef(false)
 
@@ -104,7 +108,7 @@ export default function Discover() {
       return
     }
     setLastPass(dir === 'pass' ? p : null)
-    if (dir === 'crush' && !data?.matched) toast('Crush saved. They’ll never know — unless it’s mutual 🤫', 'success')
+    if (dir === 'crush' && !data?.matched) toast('Crush saved. They’ll never know — unless it’s mutual.', 'success')
     if (data?.matched) {
       ownMatches.current.add(data.match_id)
       setCelebrate({ peer: p, matchId: data.match_id, crush: !!data.crush })
@@ -140,38 +144,39 @@ export default function Discover() {
     return (p: Profile) => p.interests.filter((i) => mine.has(i))
   }, [profile?.interests])
 
+  const closeViewing = useCallback(() => setViewing(null), [])
   const intentChips = INTENTS.filter((i) => i.id !== 'something_more' || profile?.intents.includes('something_more'))
   const staying = deck.filter((p) => !leaving.includes(p.id))
   const visible = [...deck.filter((p) => leaving.includes(p.id)), ...staying.slice(0, 3)]
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-var(--safe-top)-180px)] min-h-[520px] max-w-md flex-col px-4 pt-5 sm:px-6 lg:h-[calc(100dvh-24px)] lg:pt-12">
+    <div className="mx-auto flex h-[calc(100dvh-var(--safe-top)-180px)] min-h-[520px] max-w-[460px] flex-col px-4 pt-3.5 lg:h-[calc(100dvh-24px)] lg:pt-12">
       <PageHeader
         title="Discover"
         sub={<><span className="lg:hidden">Swipe right to connect, up for a secret crush</span><span className="hidden lg:inline">Swipe, or use ← → ↑</span></>}
         action={
           <>
             {likesCount > 0 && (
-              <Link to="/app/likes" className="chip border-ember/40 bg-ember/10 py-1.5 text-ember">💌 {likesCount}</Link>
+              <Link to="/app/likes" className="tag-outline text-[11px] transition hover:bg-gold/10" aria-label={`${likesCount} people like you`}><EnvelopeSimpleOpen size={13} /> {likesCount}</Link>
             )}
-            <button onClick={() => setFilterOpen(true)} className="relative grid h-11 w-11 place-items-center rounded-full border border-line bg-white/[0.04] transition hover:bg-white/[0.08] active:scale-95" aria-label="Filters">
-              <SlidersHorizontal size={18} />
-              {activeFilters > 0 && <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-gold text-[11px] font-bold text-ink">{activeFilters}</span>}
+            <button onClick={() => setFilterOpen(true)} className="btn-icon relative" aria-label="Filters">
+              <SlidersHorizontal size={17} />
+              {activeFilters > 0 && <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-gold text-[11px] font-bold text-cocoa">{activeFilters}</span>}
             </button>
           </>
         }
       />
 
-      <div className="scrollbar-none -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      <div className="scrollbar-none -mx-4 mt-3 flex shrink-0 gap-1.5 overflow-x-auto px-4 pb-1">
         {[{ id: null, emoji: '✦', short: 'Everyone' }, ...intentChips].map((f) => (
-          <button key={String(f.id)} onClick={() => setIntent(f.id as Intent | null)} className={`chip relative shrink-0 ${intent === f.id ? 'text-ink' : ''}`}>
-            {intent === f.id && <motion.span layoutId="intent-pill" className="absolute inset-0 rounded-full bg-gold" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />}
-            <span className="relative">{f.emoji} {f.short}</span>
+          <button key={String(f.id)} onClick={() => setIntent(f.id as Intent | null)} className={`relative h-8 shrink-0 rounded-2xl px-[13px] text-[13px] font-medium transition-colors duration-300 active:scale-95 ${intent === f.id ? 'text-cocoa' : 'bg-cream/[0.04] text-dusk-200 shadow-[inset_0_0_0_1px_rgba(255,236,220,.12)]'}`}>
+            {intent === f.id && <motion.span layoutId="intent-pill" className="absolute inset-0 rounded-2xl bg-ember-grad" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />}
+            <span className="relative inline-flex items-center gap-1.5"><Glyph e={f.emoji} size={14} /> {f.short}</span>
           </button>
         ))}
       </div>
 
-      <div className="relative mt-4 flex-1">
+      <div className="relative mt-3.5 min-h-0 flex-1">
         {resting ? (
           <Empty
             emoji="🕯️"
@@ -187,7 +192,7 @@ export default function Discover() {
             action={
               <div className="flex gap-2">
                 <Link className="btn-ghost" to="/app/hangouts">Hangouts</Link>
-                <Link className="btn-primary" to="/app/plus"><Crown size={16} /> Get Plus</Link>
+                <Link className="btn-primary" to="/app/plus"><CrownSimple size={16} /> Get Plus</Link>
               </div>
             }
           />
@@ -200,7 +205,7 @@ export default function Discover() {
             body={intent ? 'Try another filter, or check back later — new people join every day.' : 'New people join every day. Meanwhile, host a hangout and meet people the classic way.'}
             action={
               <div className="flex gap-2">
-                <button className="btn-ghost" onClick={() => load(true)}><RotateCcw size={16} /> Refresh</button>
+                <button className="btn-ghost" onClick={() => load(true)}><ArrowCounterClockwise size={16} /> Refresh</button>
                 <button className="btn-primary" onClick={() => navigate('/app/hangouts')}>Hangouts</button>
               </div>
             }
@@ -218,6 +223,7 @@ export default function Discover() {
                     shared={shared(p)}
                     active={staying[0] === p}
                     depth={depth}
+                    pull={pull}
                     onFling={() => setLeaving((l) => [...l, p.id])}
                     onSwiped={(dir) => swiped(p, dir)}
                     onOpen={() => setViewing(p)}
@@ -230,50 +236,39 @@ export default function Discover() {
       </div>
 
       {!resting && !loading && !(limitHit && !plus) && visible.length > 0 && (
-        <div className="relative z-20 flex items-center justify-center gap-4 py-4">
-          <ActionButton label={plus ? 'Undo' : 'Undo (Plus)'} onClick={undo} className={`h-11 w-11 ${plus && lastPass ? 'text-gold' : 'text-mist/50'}`}>
-            <Undo2 size={18} />
+        <div className="relative z-20 flex shrink-0 items-center justify-center gap-3.5 pb-3 pt-4">
+          <ActionButton label={plus ? 'Undo' : 'Undo (Plus)'} onClick={undo} className={`h-[42px] w-[42px] bg-surface shadow-[inset_0_0_0_1px_#433632] hover:text-dusk-300 ${plus && lastPass ? 'text-gold' : 'text-dusk-600'}`}>
+            <ArrowUUpLeft size={17} />
           </ActionButton>
-          <ActionButton label="Not now" onClick={() => top.current?.fling('pass')} className="h-16 w-16 text-mist">
-            <X size={28} />
+          <ActionButton label="Not now" onClick={() => top.current?.fling('pass')} className="h-[60px] w-[60px] bg-surface text-dusk-300 shadow-[inset_0_0_0_1px_#5C4D46]">
+            <X size={24} />
           </ActionButton>
-          <ActionButton label="Secret crush" onClick={() => top.current?.fling('crush')} className="h-12 w-12 text-xl">
-            🤫
+          <ActionButton label="Secret crush" onClick={() => top.current?.fling('crush')} className="h-12 w-12 bg-surface text-ember-300 shadow-[inset_0_0_0_1px_#A8402F]">
+            <StarFour size={19} weight="fill" />
           </ActionButton>
-          <ActionButton label="Connect" onClick={() => top.current?.fling('like')} className="h-16 w-16 bg-ember-grad text-ink shadow-glow">
-            <Heart size={28} fill="currentColor" />
+          <ActionButton label="Connect" onClick={() => top.current?.fling('like')} className="h-[60px] w-[60px] bg-ember-grad text-cocoa shadow-[0_12px_34px_-8px_rgba(255,107,91,.75)]">
+            <Heart size={24} weight="fill" />
           </ActionButton>
         </div>
       )}
 
-      <Sheet open={!!viewing} onClose={() => setViewing(null)} wide>
-        {viewing && (
-          <div className="space-y-5">
-            {viewing.photos.length > 0 && (
-              <div className="scrollbar-none -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5">
-                {viewing.photos.map((src) => (
-                  <img key={src} src={src} alt="" className={`aspect-[3/4] w-[70%] shrink-0 snap-center rounded-3xl object-cover sm:w-[45%] ${viewing.blur_photos ? 'blur-2xl' : ''}`} />
-                ))}
-              </div>
-            )}
-            <ProfileDetails profile={viewing} shared={shared(viewing)} />
-            <div className="grid grid-cols-3 gap-2 pt-2">
-              <button className="btn-ghost" onClick={() => { setViewing(null); setTimeout(() => top.current?.fling('pass'), 250) }}>Not now</button>
-              <button className="btn-ghost" onClick={() => { setViewing(null); setTimeout(() => top.current?.fling('crush'), 250) }}>🤫 Crush</button>
-              <button className="btn-primary" onClick={() => { setViewing(null); setTimeout(() => top.current?.fling('like'), 250) }}>Connect</button>
-            </div>
-          </div>
-        )}
-      </Sheet>
+      <ProfileOverlay
+        profile={viewing}
+        shared={viewing ? shared(viewing) : []}
+        onClose={closeViewing}
+        onPass={() => { setViewing(null); setTimeout(() => top.current?.fling('pass'), 300) }}
+        onCrush={() => { setViewing(null); setTimeout(() => top.current?.fling('crush'), 300) }}
+        onLike={() => { setViewing(null); setTimeout(() => top.current?.fling('like'), 300) }}
+      />
 
       <Sheet open={filterOpen} onClose={() => setFilterOpen(false)} title="Filters">
         {!plus && (
-          <Link to="/app/plus" className="mb-4 flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/10 p-4 text-sm">
-            <Lock size={18} className="shrink-0 text-gold" />
-            <span><span className="font-semibold text-gold">Filters are a Plus feature.</span> Narrow Discover by level, school, hall and interests.</span>
+          <Link to="/app/plus" className="mb-3.5 flex items-start gap-2.5 rounded-[14px] bg-ember/10 p-3 text-[13px] shadow-[inset_0_0_0_1px_#A8402F]">
+            <LockSimple size={18} className="shrink-0 text-ember" />
+            <span><span className="font-medium text-ember-200">Filters are a Plus feature.</span> Narrow Discover by level, school, hall and interests.</span>
           </Link>
         )}
-        <fieldset disabled={!plus} className={`space-y-4 ${plus ? '' : 'opacity-50'}`}>
+        <fieldset disabled={!plus} className={`flex flex-col gap-3 ${plus ? '' : 'opacity-45'}`}>
           <FilterSelect label="Level" value={filters.level?.toString() ?? ''} options={LEVELS.map((l) => [String(l), `${l}L`])} onChange={(v) => setFilters({ ...filters, level: v ? Number(v) : null })} />
           <FilterSelect label="School" value={filters.faculty ?? ''} options={SCHOOLS.map((x) => [x, x])} onChange={(v) => setFilters({ ...filters, faculty: v || null })} />
           <FilterSelect label="Hall" value={filters.hall ?? ''} options={ALL_HALLS.map((x) => [x, x])} onChange={(v) => setFilters({ ...filters, hall: v || null })} />
@@ -293,7 +288,7 @@ export default function Discover() {
         onChat={() => {
           const id = celebrate?.matchId
           setCelebrate(null)
-          if (id) navigate(`/app/chat/${id}`)
+          if (id) vtNavigate(`/app/chat/${id}`)
         }}
       />
     </div>
@@ -303,12 +298,13 @@ export default function Discover() {
 function ActionButton({ children, label, onClick, className }: { children: React.ReactNode; label: string; onClick: () => void; className: string }) {
   return (
     <motion.button
-      whileHover={{ scale: 1.08, y: -2 }}
+      whileHover={{ y: -3 }}
       whileTap={{ scale: 0.88 }}
+      transition={{ type: 'spring', stiffness: 400, damping: 15 }}
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`grid place-items-center rounded-full border border-line bg-surface/90 backdrop-blur ${className}`}
+      className={`grid place-items-center rounded-full ${className}`}
     >
       {children}
     </motion.button>

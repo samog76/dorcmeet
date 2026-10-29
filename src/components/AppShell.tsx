@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
-import { Compass, Crown, EyeOff, Map as MapIcon, MessageCircle, ShieldCheck, Sparkles, UsersRound, UserRound } from 'lucide-react'
+import { ChatCircle, Compass, CrownSimple, EyeSlash, MapTrifold, ShieldCheck, Sparkle, StarFour, User, UsersThree, WifiSlash, type Icon } from '@phosphor-icons/react'
 import { isPlus } from '../lib/plus'
-import { NavLink, useLocation, useOutlet } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useInbox } from '../context/InboxContext'
@@ -10,20 +10,22 @@ import { Avatar } from './Avatar'
 import { LogoMark, Wordmark } from './Logo'
 import { Aurora } from './Aurora'
 import { InstallBanner } from './InstallSheet'
-import { WifiOff } from 'lucide-react'
-import { EASE_OUT, pageVariants, spring } from '../lib/motion'
+import { spring } from '../lib/motion'
+import { kindFor, withViewTransition } from '../lib/viewTransition'
 import { useShareSpot } from '../hooks/useShareSpot'
 
-const NAV = [
+const NAV: { to: string; label: string; icon: Icon; end?: boolean; desktopOnly?: boolean }[] = [
   { to: '/app', label: 'Discover', icon: Compass, end: true },
-  { to: '/app/chats', label: 'Chats', icon: MessageCircle },
-  { to: '/app/map', label: 'Map', icon: MapIcon },
-  { to: '/app/hangouts', label: 'Hangouts', icon: UsersRound },
-  { to: '/app/guide', label: 'Guide', icon: Sparkles, desktopOnly: true },
-  { to: '/app/me', label: 'Me', icon: UserRound },
+  { to: '/app/chats', label: 'Chats', icon: ChatCircle },
+  { to: '/app/map', label: 'Map', icon: MapTrifold },
+  { to: '/app/hangouts', label: 'Hangouts', icon: UsersThree },
+  { to: '/app/guide', label: 'Guide', icon: Sparkle, desktopOnly: true },
+  { to: '/app/me', label: 'Me', icon: User },
 ]
 // the phone tab bar keeps five tabs; Guide is linked from Me there
 const TABS = NAV.filter((n) => !n.desktopOnly)
+const activeIndex = (list: typeof NAV, path: string) =>
+  list.findIndex((n) => (n.end ? path === n.to : path === n.to || path.startsWith(n.to + '/')))
 
 export function AppShell() {
   const { profile, isAdmin, session } = useAuth()
@@ -31,6 +33,7 @@ export function AppShell() {
   const { unreadTotal, crushCount } = useInbox()
   const { hide } = useDiscreet()
   const location = useLocation()
+  const navigate = useNavigate()
   const outlet = useOutlet()
   const lastTap = useRef(0)
   const immersive = /^\/app\/(chat|find)\//.test(location.pathname)
@@ -52,145 +55,171 @@ export function AppShell() {
     }
   }, [])
 
+  // every in-app link changes screen through a view transition: tabs rise, chats/Find push, back pops
+  const pathRef = useRef(location.pathname)
+  pathRef.current = location.pathname
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (!a || a.target === '_blank' || a.hasAttribute('download') || a.origin !== window.location.origin) return
+      const to = a.pathname + a.search + a.hash
+      if (!to.startsWith('/app') || to === pathRef.current) return
+      e.preventDefault()
+      withViewTransition(kindFor(pathRef.current, a.pathname), () => navigate(to))
+    }
+    document.addEventListener('click', onClick, true)
+    return () => document.removeEventListener('click', onClick, true)
+  }, [navigate])
+
   const logoTap = () => {
     const now = Date.now()
     if (now - lastTap.current < 350) hide()
     lastTap.current = now
   }
 
+  const plus = isPlus(profile)
+  const sideIdx = activeIndex(NAV, location.pathname)
+  const tabIdx = activeIndex(TABS, location.pathname)
+
   return (
-    <div className="noise relative flex min-h-dvh bg-ink">
-      <Aurora intensity={0.6} />
+    <div className="relative flex min-h-dvh bg-ink">
+      <Aurora />
 
       {/* desktop sidebar */}
-      <aside className="sticky top-0 z-20 hidden h-dvh w-72 shrink-0 flex-col border-r border-line bg-night/60 px-5 py-6 backdrop-blur-xl lg:flex">
+      <aside className="sticky top-0 z-20 hidden h-dvh w-[232px] shrink-0 flex-col bg-surface/45 px-3.5 py-[22px] backdrop-blur-[20px] lg:flex" style={{ viewTransitionName: 'sidebar' }}>
+        <div className="pointer-events-none absolute bottom-12 right-0 top-12 w-px bg-gradient-to-b from-transparent via-line to-transparent" />
         <button onClick={logoTap} className="flex items-center gap-2.5 px-2" aria-label="dorcmeet (double-tap to hide)">
-          <LogoMark size={34} />
-          <Wordmark />
+          <LogoMark size={30} />
+          <Wordmark className="text-[27px]" />
         </button>
-        <nav className="mt-10 flex flex-col gap-1">
+        <nav className="relative mt-[34px] flex flex-col">
+          {sideIdx >= 0 && (
+            <motion.span
+              className="absolute left-0 h-11 w-0.5 rounded-sm bg-ember-grad shadow-[0_0_14px_#FF6B5B]"
+              initial={false}
+              animate={{ top: sideIdx * 44 }}
+              transition={spring.indicator}
+            />
+          )}
           {NAV.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={to} to={to} end={end} className="relative">
+            <NavLink key={to} to={to} end={end}>
               {({ isActive }) => (
-                <div className={`relative flex items-center gap-3 rounded-2xl px-4 py-3 font-semibold transition ${isActive ? 'text-white' : 'text-mist hover:text-white'}`}>
-                  {isActive && (
-                    <motion.span layoutId="side-pill" className="absolute inset-0 rounded-2xl border border-line bg-white/[0.07]" transition={spring.snappy} />
-                  )}
-                  <Icon size={20} className="relative" />
-                  <span className="relative">{label}</span>
-                  {label === 'Chats' && unreadTotal > 0 && (
-                    <span className="relative ml-auto rounded-full bg-ember px-2 py-0.5 text-xs text-ink">{unreadTotal}</span>
-                  )}
-                </div>
+                <span className={`flex h-11 items-center gap-3 rounded-[14px] px-3.5 text-sm font-medium transition-colors ${isActive ? 'bg-cream/[0.06] text-cream' : 'text-dusk-500 hover:text-cream'}`}>
+                  <Icon size={20} weight={isActive ? 'fill' : 'regular'} className={isActive ? 'text-gold' : ''} />
+                  {label}
+                  {label === 'Chats' && unreadTotal > 0 && <span className="tag-gold ml-auto">{unreadTotal}</span>}
+                </span>
               )}
             </NavLink>
           ))}
-          <NavLink to="/app/plus" className="mt-2 flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/10 px-4 py-3 font-semibold text-gold hover:bg-gold/15">
-            <Crown size={20} /> {isPlus(profile) ? 'Plus' : 'Get Plus'}
-          </NavLink>
-          {isAdmin && (
-            <NavLink to="/admin" className="mt-2 flex items-center gap-3 rounded-2xl px-4 py-3 font-semibold text-gold hover:bg-gold/10">
-              <ShieldCheck size={20} /> Admin
-            </NavLink>
-          )}
         </nav>
+        <NavLink to="/app/plus" className="btn-primary mt-3.5 h-10 justify-start px-3.5">
+          <CrownSimple size={18} /> {plus ? 'Plus' : 'Get Plus'}
+        </NavLink>
+        {isAdmin && (
+          <NavLink to="/admin" className="btn-text mt-2 h-10 justify-start px-3.5">
+            <ShieldCheck size={18} /> Admin
+          </NavLink>
+        )}
         {crushCount > 0 && (
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-8 rounded-3xl border border-gold/30 bg-gold/10 p-4">
-            <p className="text-2xl">🤫</p>
-            <p className="mt-1 text-sm font-semibold text-gold">
+          <NavLink to="/app/likes" className="mt-6 block animate-rise rounded-[14px] bg-[color-mix(in_srgb,#FF6B5B_8%,#2C1F21)] p-3.5 shadow-[inset_0_0_0_1px_#5E2620]">
+            <StarFour size={18} weight="fill" className="text-ember" style={{ animation: 'breathe 2.4s infinite' }} />
+            <p className="mb-0.5 mt-2 text-[13px] font-medium text-ember-200">
               {crushCount} {crushCount === 1 ? 'person has' : 'people have'} a secret crush on you
             </p>
-            <p className="mt-1 text-xs text-mist">Crush them back to find out who.</p>
-          </motion.div>
+            <p className="text-xs text-dusk-500">Crush them back to find out who.</p>
+          </NavLink>
         )}
-        <div className="mt-auto flex items-center gap-3 rounded-2xl border border-line bg-white/[0.03] p-3">
-          {profile && <Avatar profile={profile} size={40} />}
+        <div className="mt-auto flex items-center gap-2.5 rounded-[14px] bg-surface p-2.5">
+          {profile && <Avatar profile={profile} size={36} />}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold">{profile?.first_name || 'You'}</p>
-            <p className="truncate text-xs text-mist">{profile?.alias}</p>
+            <p className="truncate text-[13px] font-medium">{profile?.first_name || 'You'}</p>
+            <p className="truncate text-[11px] text-dusk-500">{profile?.alias}</p>
           </div>
-          <button onClick={hide} className="grid h-9 w-9 place-items-center rounded-xl text-mist hover:bg-white/5 hover:text-white" title="Quick hide (Esc)" aria-label="Quick hide">
-            <EyeOff size={18} />
+          <button onClick={hide} className="grid h-[38px] w-[38px] place-items-center rounded-[14px] text-dusk-400 transition hover:bg-cream/[0.07] hover:text-cream" title="Quick hide (Esc)" aria-label="Quick hide">
+            <EyeSlash size={18} />
           </button>
         </div>
       </aside>
 
       <div className={`relative z-10 flex min-w-0 flex-1 flex-col ${fullBleed ? 'h-dvh' : ''}`}>
-        {/* mobile top bar */}
+        {/* phone top bar */}
         {!immersive && (
-          <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-ink/70 px-4 pb-3 pt-[calc(var(--safe-top)+12px)] backdrop-blur-xl lg:hidden">
-            <button onClick={logoTap} className="flex items-center gap-2" aria-label="dorcmeet (double-tap to hide)">
-              <LogoMark size={28} />
-              <Wordmark className="text-2xl" />
-            </button>
-            <div className="flex items-center gap-2">
-              {crushCount > 0 && (
-                <NavLink to="/app/likes">
-                  <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="chip border-gold/30 bg-gold/10 py-1 text-xs text-gold">
-                    🤫 {crushCount}
-                  </motion.span>
-                </NavLink>
-              )}
-              <NavLink to="/app/plus" className={`grid h-10 w-10 place-items-center rounded-full active:scale-95 ${isPlus(profile) ? 'bg-gold/15 text-gold' : 'bg-white/5 text-gold'}`} aria-label="dorcmeet Plus">
-                <Crown size={18} />
-              </NavLink>
-              <button onClick={hide} className="grid h-10 w-10 place-items-center rounded-full bg-white/5 text-mist active:scale-95" aria-label="Quick hide">
-                <EyeOff size={18} />
+          <header className="sticky top-0 z-30 bg-ink/75 pt-[var(--safe-top)] backdrop-blur-xl lg:hidden" style={{ viewTransitionName: 'topbar' }}>
+            <div className="flex h-[54px] items-center justify-between px-4">
+              <button onClick={logoTap} className="flex items-center gap-2" aria-label="dorcmeet (double-tap to hide)">
+                <LogoMark size={26} />
+                <Wordmark />
               </button>
+              <div className="flex items-center gap-1">
+                {crushCount > 0 && (
+                  <NavLink to="/app/likes" className="mr-1" aria-label={`${crushCount} secret crushes`}>
+                    <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={spring.pop} className="tag-gold gap-[5px]">
+                      <StarFour size={11} weight="fill" /> {crushCount}
+                    </motion.span>
+                  </NavLink>
+                )}
+                <NavLink to="/app/plus" className="grid h-[38px] w-[38px] place-items-center rounded-full text-ember transition hover:bg-ember/[0.12] active:scale-95" aria-label="dorcmeet Plus">
+                  <CrownSimple size={19} weight={plus ? 'fill' : 'regular'} />
+                </NavLink>
+                <button onClick={hide} className="grid h-[38px] w-[38px] place-items-center rounded-full text-dusk-400 transition hover:bg-cream/[0.07] active:scale-95" aria-label="Quick hide">
+                  <EyeSlash size={19} />
+                </button>
+              </div>
             </div>
+            <div className="rule-fade" />
           </header>
         )}
 
-        <main className={`relative flex-1 ${immersive || fullBleed ? 'min-h-0' : 'pb-[calc(var(--safe-bottom)+96px)] lg:pb-8'}`}>
-          {/* enter-only transition: exit animations kept the old page mounted under the new one.
-              Tabs fade up in place; chat and Find slide in from the side like a pushed screen. */}
-          <motion.div
-            key={location.pathname}
-            variants={pageVariants}
-            initial={immersive ? 'push' : 'tab'}
-            animate="in"
-            transition={{ duration: immersive ? 0.34 : 0.26, ease: EASE_OUT }}
-            className="h-full"
-          >
-            {outlet}
-          </motion.div>
+        <main
+          className={`relative flex-1 ${immersive || fullBleed ? 'min-h-0' : 'pb-[calc(var(--safe-bottom)+110px)] lg:pb-8'}`}
+          style={{ viewTransitionName: 'screen' }}
+        >
+          <div className="h-full">{outlet}</div>
         </main>
 
         {!online && (
           <div className="fixed inset-x-0 top-[calc(var(--safe-top)+8px)] z-[70] flex justify-center px-4">
-            <span className="chip border-gold/40 bg-night/95 text-gold shadow-card"><WifiOff size={14} /> You’re offline — reconnecting…</span>
+            <span className="tag-gold bg-night/95 shadow-card"><WifiSlash size={14} /> You’re offline — reconnecting…</span>
           </div>
         )}
         {!immersive && <InstallBanner />}
 
-        {/* mobile bottom nav */}
+        {/* phone tab bar: floats 22px above the bottom, an indicator line springs between tabs */}
         {!immersive && (
-          <nav className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(var(--safe-bottom)+10px)] lg:hidden">
-            {/* fade the page out under the bar so scrolled content never collides with the labels */}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[calc(var(--safe-bottom)+112px)] bg-gradient-to-t from-ink via-ink/85 to-transparent" />
-            <div className="glass relative mx-auto flex max-w-md items-center justify-between rounded-[1.75rem] bg-night/80 px-2 py-2 shadow-card">
-              {TABS.map(({ to, label, icon: Icon, end }) => (
-                <NavLink key={to} to={to} end={end} className="relative flex-1" aria-label={label}>
-                  {({ isActive }) => (
-                    <div className="relative flex flex-col items-center gap-0.5 py-2">
-                      {isActive && (
-                        <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-2xl bg-white/[0.08]" transition={spring.snappy} />
-                      )}
-                      <motion.div animate={{ y: isActive ? -1 : 0, scale: isActive ? 1.08 : 1 }} transition={spring.snappy} className="relative">
-                        <Icon size={21} className={isActive ? 'text-gold' : 'text-mist'} />
-                        {label === 'Chats' && unreadTotal > 0 && (
-                          <span className="absolute -right-2 -top-1.5 min-w-[18px] rounded-full bg-ember px-1 text-center text-[10px] font-bold leading-[18px] text-ink">
-                            {unreadTotal > 9 ? '9+' : unreadTotal}
-                          </span>
-                        )}
-                      </motion.div>
-                      <span className={`relative text-[10px] font-semibold ${isActive ? 'text-white' : 'text-mist'}`}>{label}</span>
-                    </div>
-                  )}
-                </NavLink>
-              ))}
-            </div>
-          </nav>
+          <>
+            <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[calc(var(--safe-bottom)+130px)] bg-gradient-to-t from-ink from-35% to-transparent lg:hidden" />
+            <nav className="fixed inset-x-3 bottom-[calc(var(--safe-bottom)+22px)] z-40 lg:hidden" style={{ viewTransitionName: 'tabbar' }}>
+              <div className="relative mx-auto flex max-w-md rounded-[22px] bg-surface/80 p-1.5 shadow-edge backdrop-blur-[24px] backdrop-saturate-[1.2]">
+                {tabIdx >= 0 && (
+                  <motion.span
+                    className="absolute top-0 h-0.5 w-7 -translate-x-1/2 rounded-sm bg-ember-grad shadow-[0_0_16px_2px_rgba(255,143,107,.8)]"
+                    initial={false}
+                    animate={{ left: `${tabIdx * 20 + 10}%` }}
+                    transition={spring.indicator}
+                  />
+                )}
+                {TABS.map(({ to, label, icon: Icon, end }) => (
+                  <NavLink key={to} to={to} end={end} aria-label={label} className="relative flex flex-1 flex-col items-center gap-[3px] pb-1.5 pt-2 transition-transform active:scale-90">
+                    {({ isActive }) => (
+                      <>
+                        <span className="relative">
+                          <Icon size={22} weight={isActive ? 'fill' : 'regular'} className={`transition-colors duration-300 ${isActive ? 'text-gold' : 'text-dusk-500'}`} />
+                          {label === 'Chats' && unreadTotal > 0 && (
+                            <span className="absolute -right-[9px] -top-[5px] h-4 min-w-4 animate-pop rounded-lg bg-ember px-1 text-center text-[10px] font-semibold leading-4 text-ink">
+                              {unreadTotal > 9 ? '9+' : unreadTotal}
+                            </span>
+                          )}
+                        </span>
+                        <span className={`text-[10px] font-medium ${isActive ? 'text-cream' : 'text-dusk-500'}`}>{label}</span>
+                      </>
+                    )}
+                  </NavLink>
+                ))}
+              </div>
+            </nav>
+          </>
         )}
       </div>
     </div>

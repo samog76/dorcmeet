@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Clock, MapPin, Plus, Trash2 } from 'lucide-react'
+import { Check, Clock, MapPin, Plus, Trash } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import type { Hangout, Profile } from '../lib/types'
@@ -12,6 +12,7 @@ import { Sheet } from '../components/Sheet'
 import { Empty } from '../components/Empty'
 import { Spinner } from '../components/Spinner'
 import { PageHeader } from '../components/PageHeader'
+import { Glyph } from '../components/Glyph'
 
 interface Row extends Hangout { members: Profile[]; host: Profile | undefined }
 
@@ -65,7 +66,7 @@ export default function Hangouts() {
       if (h.members.length >= h.capacity) return toast('This hangout is full', 'error')
       const { error } = await supabase.from('hangout_members').insert({ hangout_id: h.id, user_id: me })
       if (error) return toast(error.message, 'error')
-      toast('You’re in! See you there ✨', 'success')
+      toast('You’re in! See you there.', 'success')
     }
     load()
   }
@@ -83,22 +84,22 @@ export default function Hangouts() {
   }, {})
 
   return (
-    <div className="page max-w-3xl">
+    <div className="page max-w-[720px]">
       <PageHeader
         title="Hangouts"
         sub="Group meetups in public spots. The easiest way to meet new people."
         action={
-          <motion.button whileTap={{ scale: 0.92 }} className="btn-primary h-11 w-11 rounded-full p-0 sm:w-auto sm:rounded-2xl sm:px-4" onClick={() => setCreating(true)} aria-label="Host a hangout">
-            <Plus size={18} /> <span className="hidden sm:inline">Host</span>
+          <motion.button whileTap={{ scale: 0.92 }} className="btn-primary h-[38px] shrink-0 px-3.5" onClick={() => setCreating(true)} aria-label="Host a hangout">
+            <Plus size={16} /> Host
           </motion.button>
         }
       />
 
-      <div className="scrollbar-none -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1">
+      <div className="scrollbar-none -mx-4 mt-3.5 flex gap-1.5 overflow-x-auto px-4 pb-1">
         {[{ id: null, label: 'All', emoji: '✦' }, ...HANGOUT_CATEGORIES].map((c) => (
-          <button key={String(c.id)} onClick={() => setCat(c.id)} className={`chip relative shrink-0 ${cat === c.id ? 'text-ink' : ''}`}>
-            {cat === c.id && <motion.span layoutId="cat-pill" className="absolute inset-0 rounded-full bg-gold" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />}
-            <span className="relative">{c.emoji} {c.label}</span>
+          <button key={String(c.id)} onClick={() => setCat(c.id)} className={`relative h-8 shrink-0 rounded-2xl px-3 text-[13px] font-medium transition-colors duration-300 active:scale-95 ${cat === c.id ? 'text-cocoa' : 'bg-cream/[0.04] text-dusk-300 shadow-[inset_0_0_0_1px_rgba(255,236,220,.12)]'}`}>
+            {cat === c.id && <motion.span layoutId="cat-pill" className="absolute inset-0 rounded-2xl bg-ember-grad" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />}
+            <span className="relative inline-flex items-center gap-1.5"><Glyph e={c.emoji} size={14} /> {c.label}</span>
           </button>
         ))}
       </div>
@@ -109,9 +110,9 @@ export default function Hangouts() {
         <Empty emoji="🪩" title="Nothing planned yet" body="Host a study jam at the library or a food run to the cafeteria — people love an easy yes." action={<button className="btn-primary" onClick={() => setCreating(true)}>Host a hangout</button>} />
       ) : (
         Object.entries(groups).map(([day, list]) => (
-          <section key={day} className="mt-7">
-            <p className="label">{day}</p>
-            <div className="grid gap-3 sm:grid-cols-2">
+          <section key={day}>
+            <p className="mb-2.5 mt-6 text-[10px] uppercase tracking-[0.12em] text-dusk-500">{day}</p>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-2.5">
               <AnimatePresence>
                 {list.map((h, i) => {
                   const c = HANGOUT_CATEGORIES.find((x) => x.id === h.category)
@@ -121,44 +122,45 @@ export default function Hangouts() {
                     <motion.article
                       key={h.id}
                       layout
-                      initial={{ opacity: 0, y: 16 }}
-                      animate={{ opacity: 1, y: 0 }}
+                      initial={{ opacity: 0, y: 14, filter: 'blur(4px)' }}
+                      animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
                       exit={{ opacity: 0, scale: 0.95 }}
-                      transition={{ delay: i * 0.04 }}
-                      whileHover={{ y: -3 }}
-                      className={`card relative overflow-hidden p-5 ${joined ? 'border-gold/40' : ''}`}
+                      transition={{ delay: 0.1 + i * 0.06, duration: 0.5, ease: [0.2, 0.9, 0.2, 1] }}
+                      className={`relative overflow-hidden rounded-card bg-surface p-4 transition-shadow duration-[400ms] ${joined ? 'shadow-[inset_0_0_0_1px_rgba(255,107,91,.6)]' : 'shadow-[inset_0_0_0_1px_rgba(255,236,220,.06)]'}`}
                     >
                       <div className="flex items-start gap-3">
-                        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/[0.05] text-2xl">{c?.emoji}</span>
+                        <span className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[14px] bg-dusk-900 text-ember-300"><Glyph e={c?.emoji ?? '🎉'} size={20} /></span>
                         <div className="min-w-0 flex-1">
-                          <h3 className="h-display text-2xl leading-tight">{h.title}</h3>
-                          <p className="mt-1 flex items-center gap-1.5 text-sm text-mist"><MapPin size={14} /> {h.spot}</p>
-                          <p className="flex items-center gap-1.5 text-sm text-mist"><Clock size={14} /> {new Date(h.starts_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</p>
+                          <h3 className="font-display text-2xl font-normal leading-[1.1]">{h.title}</h3>
+                          <p className="mt-[3px] flex flex-wrap gap-x-2.5 text-[12.5px] text-dusk-500">
+                            <span className="flex items-center gap-1"><MapPin size={13} /> {h.spot}</span>
+                            <span className="flex items-center gap-1"><Clock size={13} /> {new Date(h.starts_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
+                          </p>
                         </div>
                         {h.host_id === me && (
-                          <button onClick={() => remove(h)} className="grid h-9 w-9 place-items-center rounded-full text-mist hover:bg-ember/10 hover:text-ember" aria-label="Cancel hangout">
-                            <Trash2 size={16} />
+                          <button onClick={() => remove(h)} className="grid h-9 w-9 place-items-center rounded-full text-dusk-500 transition hover:bg-ember/10 hover:text-ember" aria-label="Cancel hangout">
+                            <Trash size={16} />
                           </button>
                         )}
                       </div>
-                      {h.description && <p className="mt-3 text-sm text-white/80">{h.description}</p>}
-                      <div className="mt-4 flex items-center justify-between gap-3">
+                      {h.description && <p className="mt-2.5 text-[13.5px] text-dusk-300">{h.description}</p>}
+                      <div className="mt-3.5 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2">
-                          <div className="flex -space-x-2">
-                            {h.members.slice(0, 5).map((m) => (
-                              <Avatar key={m.id} profile={m} size={30} className="rounded-full ring-2 ring-surface" />
+                          <div className="flex -space-x-[7px]">
+                            {h.members.slice(0, 3).map((m) => (
+                              <Avatar key={m.id} profile={m} size={24} className="rounded-full ring-2 ring-surface" />
                             ))}
                           </div>
-                          <span className="text-xs text-mist">{h.members.length}/{h.capacity}</span>
+                          <span className="ml-1.5 text-xs tabular-nums text-dusk-500">{h.members.length}/{h.capacity}</span>
                         </div>
-                        <motion.button whileTap={{ scale: 0.92 }} disabled={!joined && full} onClick={() => join(h)} className={joined ? 'btn-ghost px-4 py-2 text-sm' : 'btn-primary px-4 py-2 text-sm'}>
-                          {joined ? 'Going ✓' : full ? 'Full' : 'Join'}
+                        <motion.button whileTap={{ scale: 0.92 }} disabled={!joined && full} onClick={() => join(h)} className={`h-8 px-3.5 text-sm ${joined ? 'btn-ghost' : 'btn-primary'}`}>
+                          {joined ? <><Check size={14} /> Going</> : full ? 'Full' : 'Join'}
                         </motion.button>
                       </div>
-                      <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/5">
-                        <motion.div className="h-full bg-ember-grad" initial={{ width: 0 }} animate={{ width: `${(h.members.length / h.capacity) * 100}%` }} transition={{ duration: 0.6 }} />
+                      <div className="mt-3 h-0.5 overflow-hidden rounded-sm bg-dusk-800">
+                        <motion.div className="h-full bg-ember-grad shadow-[0_0_8px_#FF6B5B]" initial={{ width: 0 }} animate={{ width: `${(h.members.length / h.capacity) * 100}%` }} transition={{ type: 'spring', stiffness: 120, damping: 14, delay: 0.2 + i * 0.06 }} />
                       </div>
-                      <p className="mt-2 text-xs text-mist">Hosted by {displayName(h.host)}</p>
+                      <p className="mt-2 text-xs text-dusk-500">Hosted by {displayName(h.host)}</p>
                     </motion.article>
                   )
                 })}
@@ -208,7 +210,7 @@ function CreateHangout({ open, onClose, onCreated }: { open: boolean; onClose: (
     if (!error && data) await supabase.from('hangout_members').insert({ hangout_id: data.id, user_id: session.user.id })
     setBusy(false)
     if (error) return toast(error.message, 'error')
-    toast('Hangout posted 🎉', 'success')
+    toast('Hangout posted.', 'success')
     setTitle('')
     setDescription('')
     onCreated()
@@ -216,26 +218,26 @@ function CreateHangout({ open, onClose, onCreated }: { open: boolean; onClose: (
 
   return (
     <Sheet open={open} onClose={onClose} title="Host a hangout">
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className="flex flex-col gap-3.5">
         <div>
           <label className="label" htmlFor="ht">What’s the plan?</label>
-          <input id="ht" className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="GST 112 revision jam" minLength={3} maxLength={80} required />
+          <input id="ht" className="input h-11" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="GST 112 revision jam" minLength={3} maxLength={80} required />
         </div>
         <div>
           <span className="label">Type</span>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {HANGOUT_CATEGORIES.map((c) => (
-              <button type="button" key={c.id} onClick={() => setCategory(c.id)} className={`chip ${category === c.id ? 'chip-on' : ''}`}>
-                {c.emoji} {c.label}
+              <button type="button" key={c.id} onClick={() => setCategory(c.id)} className={`chip h-8 transition active:scale-95 ${category === c.id ? 'chip-on' : ''}`}>
+                <Glyph e={c.emoji} size={14} /> {c.label}
               </button>
             ))}
           </div>
         </div>
         <div>
           <label className="label" htmlFor="hs">Where</label>
-          <select id="hs" className="input" value={spot} onChange={(e) => setSpot(e.target.value)}>
+          <select id="hs" className="input h-11" value={spot} onChange={(e) => setSpot(e.target.value)}>
             {SPOTS.map((s) => (
-              <option key={s.id} value={s.name} className="bg-night">{s.emoji} {s.name}</option>
+              <option key={s.id} value={s.name} className="bg-night">{s.name}</option>
             ))}
             <option value="__custom" className="bg-night">Somewhere else…</option>
           </select>
@@ -244,18 +246,18 @@ function CreateHangout({ open, onClose, onCreated }: { open: boolean; onClose: (
         <div className="grid grid-cols-[1fr_auto] gap-3">
           <div>
             <label className="label" htmlFor="ha">When</label>
-            <input id="ha" type="datetime-local" className="input" value={at} onChange={(e) => setAt(e.target.value)} required />
+            <input id="ha" type="datetime-local" className="input h-11" value={at} onChange={(e) => setAt(e.target.value)} required />
           </div>
           <div>
             <label className="label" htmlFor="hc">Spots</label>
-            <input id="hc" type="number" min={2} max={50} className="input w-24" value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} />
+            <input id="hc" type="number" min={2} max={50} className="input h-11 w-24" value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} />
           </div>
         </div>
         <div>
           <label className="label" htmlFor="hd">Details (optional)</label>
           <textarea id="hd" className="input min-h-[80px] resize-none" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} placeholder="Bring past questions. We’ll grab food after." />
         </div>
-        <button className="btn-primary w-full py-4" disabled={busy}>{busy ? 'Posting…' : 'Post hangout'}</button>
+        <button className="btn-primary mt-1 h-12 w-full text-[15px]" disabled={busy}>{busy ? 'Posting…' : 'Post hangout'}</button>
       </form>
     </Sheet>
   )

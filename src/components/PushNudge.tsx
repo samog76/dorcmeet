@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Bell, X } from 'lucide-react'
+import { Bell, X } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { enablePush, pushState, type PushState } from '../lib/push'
 import { InstallSheet } from './InstallSheet'

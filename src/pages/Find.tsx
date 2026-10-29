@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, Compass, LocateFixed, Map as MapIcon, Navigation, Radar, ShieldCheck, Zap } from 'lucide-react'
+import { ArrowLeft, Compass, GpsFix, Lightning, MapPin, MapTrifold as MapIcon, NavigationArrow, ShieldCheck, Target } from '@phosphor-icons/react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { acquireMatchChannel, type MatchChannel } from '../lib/channels'
@@ -15,18 +15,19 @@ import { useInbox } from '../context/InboxContext'
 import { useGeo, useHeading } from '../hooks/useGeo'
 import { Avatar } from '../components/Avatar'
 import { Spinner } from '../components/Spinner'
+import { Glyph } from '../components/Glyph'
 
 const CampusMap3D = lazy(() => import('../components/CampusMap3D').then((m) => ({ default: m.CampusMap3D })))
 
 interface PeerFix { lat: number; lng: number; acc: number; at: number }
 
 function zone(d: number | null) {
-  if (d === null) return { label: 'Waiting for signal', color: '#A9A3C2', pulse: 2.6 }
-  if (d < 8) return { label: 'You’re right there 👀', color: '#4FE3C1', pulse: 0.6 }
+  if (d === null) return { label: 'Waiting for signal', color: '#9E897C', pulse: 2.6 }
+  if (d < 8) return { label: 'You’re right there', color: '#4FE3C1', pulse: 0.6 }
   if (d < 30) return { label: 'Very close', color: '#4FE3C1', pulse: 0.9 }
   if (d < 100) return { label: 'Getting closer', color: '#FFB547', pulse: 1.4 }
   if (d < 400) return { label: 'Nearby', color: '#FF8F6B', pulse: 2 }
-  return { label: 'Far away', color: '#FF6B5B', pulse: 2.6 }
+  return { label: 'Far away', color: '#FF8F6B', pulse: 2.6 }
 }
 
 export default function Find() {
@@ -141,49 +142,49 @@ export default function Find() {
       node: (
         <span className="relative block">
           <motion.span className="absolute -inset-2 rounded-full" style={{ background: z.color }} animate={{ opacity: [0.5, 0], scale: [1, 1.8] }} transition={{ duration: 1.2, repeat: Infinity }} />
-          <Avatar profile={peer} size={40} ring />
+          <span className="block rounded-full shadow-[0_0_0_2px_#1F1517,0_0_0_3.5px_currentColor]" style={{ color: z.color }}><Avatar profile={peer} size={40} /></span>
         </span>
       ),
     })
   }
   if (spot && !peerFix) {
-    mapMarkers.push({ id: 'spot', lat: spot.lat, lng: spot.lng, anchor: 'bottom', node: <span className="grid h-10 w-10 place-items-center rounded-full border border-gold/50 bg-night/90 text-xl shadow-glow">{spot.emoji}</span> })
+    mapMarkers.push({ id: 'spot', lat: spot.lat, lng: spot.lng, anchor: 'bottom', node: <span className="grid h-10 w-10 place-items-center rounded-full bg-surface/90 shadow-[inset_0_0_0_1px_#FF6B5B,0_0_24px_-4px_#FF6B5B]"><Glyph e={spot.emoji} size={20} className="text-ember-300" /></span> })
   }
   const mapHot = [near && near.distance < 70 ? near.place.id : null, spot?.id ?? null, !peerFix && peerSpot && placeById.has(peerSpot.placeId) ? peerSpot.placeId : null].filter(Boolean) as string[]
 
   if (!match || !peer) {
-    return loading ? <Spinner /> : <div className="p-10 text-center text-mist">Not available. <Link to="/app/chats" className="text-gold">Back</Link></div>
+    return loading ? <Spinner /> : <div className="p-10 text-center text-dusk-400">Not available. <Link to="/app/chats" className="text-ember">Back</Link></div>
   }
 
   const name = displayName(peer)
 
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden bg-ink">
+    <div className="relative flex h-dvh flex-col overflow-hidden">
       {/* flash signal */}
       <AnimatePresence>
         {flash && (
-          <motion.div className="pointer-events-none fixed inset-0 z-[95]" initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0.2, 1, 0.2, 1, 0], backgroundColor: ['#FF6B5B', '#FFB547', '#8B7CFF', '#4FE3C1', '#FF6B5B', '#FFB547', '#8B7CFF'] }} exit={{ opacity: 0 }} transition={{ duration: 3.4 }}>
+          <motion.div className="pointer-events-none fixed inset-0 z-[95]" initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0.2, 1, 0.2, 1, 0], backgroundColor: ['#FF6B5B', '#FFB547', '#FF8F6B', '#4FE3C1', '#FF6B5B', '#FFB547', '#FF8F6B'] }} exit={{ opacity: 0 }} transition={{ duration: 3.4 }}>
             <div className="grid h-full place-items-center">
-              <p className="h-display text-center text-5xl text-ink">{name} is<br />looking for you</p>
+              <p className="text-center font-display text-5xl leading-[1.02] text-cocoa">{name} is<br />looking for you</p>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <header className="relative z-20 flex items-center gap-3 px-4 pb-2 pt-[calc(var(--safe-top)+10px)]">
-        <button onClick={() => navigate(-1)} className="grid h-10 w-10 place-items-center rounded-full bg-white/5" aria-label="Back">
-          <ArrowLeft size={20} />
+      <header className="relative z-20 flex shrink-0 items-center gap-2.5 px-3.5 pb-1.5 pt-[calc(var(--safe-top)+6px)]">
+        <button onClick={() => navigate(-1)} className="btn-icon border-0 bg-transparent" aria-label="Back">
+          <ArrowLeft size={19} />
         </button>
-        <Avatar profile={peer} size={38} />
+        <Avatar profile={peer} size={38} vt />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">Find {name}</p>
-          <p className={`text-xs ${peerLive ? 'text-mint' : 'text-mist'}`}>{peerFix ? 'Sharing live location' : peerLive ? 'On this screen' : 'Not sharing yet'}</p>
+          <p className="truncate font-medium">Find {name}</p>
+          <p className={`text-xs ${peerFix || peerLive ? 'text-ember-300' : 'text-dusk-500'}`}>{peerFix ? 'Sharing live location' : peerLive ? 'On this screen' : 'Not sharing yet'}</p>
         </div>
-        <div className="glass flex rounded-full p-1">
+        <div className="flex rounded-full bg-surface/80 p-1 shadow-[inset_0_0_0_1px_rgba(255,236,220,.12)] backdrop-blur-[10px]">
           {(['radar', 'map'] as const).map((v) => (
             <button key={v} onClick={() => setView(v)} className="relative grid h-9 w-10 place-items-center rounded-full" aria-label={v}>
-              {view === v && <motion.span layoutId="find-view" className="absolute inset-0 rounded-full bg-white/10" />}
-              {v === 'radar' ? <Radar size={18} className="relative" /> : <MapIcon size={18} className="relative" />}
+              {view === v && <motion.span layoutId="find-view" className="absolute inset-0 rounded-full bg-cream/10" transition={{ type: 'spring', stiffness: 420, damping: 26 }} />}
+              {v === 'radar' ? <Target size={18} className={`relative ${view === v ? 'text-gold' : 'text-dusk-400'}`} /> : <MapIcon size={18} className={`relative ${view === v ? 'text-gold' : 'text-dusk-400'}`} />}
             </button>
           ))}
         </div>
@@ -191,23 +192,23 @@ export default function Find() {
 
       <div className="relative flex-1">
         {!sharing ? (
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="mx-auto flex h-full max-w-sm flex-col items-center justify-center px-6 text-center">
+          <div className="mx-auto flex h-full max-w-[420px] flex-col items-center justify-center px-[30px] text-center" style={{ animation: 'rise .5s both' }}>
             <div className="relative grid h-40 w-40 place-items-center">
-              {[0, 1, 2].map((i) => (
-                <motion.span key={i} className="absolute inset-0 rounded-full border border-gold/40" animate={{ scale: [0.4, 1.3], opacity: [0.8, 0] }} transition={{ duration: 2.6, repeat: Infinity, delay: i * 0.85 }} />
+              {[0, 0.86, 1.73].map((delay) => (
+                <span key={delay} className="absolute inset-0 rounded-full border border-ember-600" style={{ animation: `ringPulse 2.6s ${delay}s infinite ease-out` }} />
               ))}
-              <div className="grid h-20 w-20 place-items-center rounded-full bg-ember-grad shadow-glow">
-                <Navigation className="text-ink" size={34} />
+              <div className="grid h-[72px] w-[72px] place-items-center rounded-full bg-[color-mix(in_srgb,#FF6B5B_14%,#2C1F21)] text-ember shadow-[inset_0_0_0_1.5px_#FF6B5B,0_0_40px_-4px_#FF6B5B]">
+                <NavigationArrow size={30} weight="fill" className="rotate-45" />
               </div>
             </div>
-            <h1 className="h-display mt-8 text-4xl">Precision Find</h1>
-            <p className="mt-3 text-mist">
-              Share your live location with <span className="text-white">{name}</span> only while this screen is open. Close it and sharing stops instantly.
+            <h1 className="mt-7 font-display text-[38px] font-normal leading-[1.02] tracking-[-0.01em]">Precision Find</h1>
+            <p className="mt-2 text-dusk-400 [text-wrap:pretty]">
+              Share your live location with <span className="text-cream">{name}</span> only while this screen is open. Close it and sharing stops instantly.
             </p>
-            {spot && <p className="chip mt-4 border-gold/30 bg-gold/10 text-gold">Meeting at {spot.emoji} {spot.name}</p>}
-            {!spot && lastSpot && <p className="chip mt-4 border-iris/30 bg-iris/10 text-iris">{lastSpot}</p>}
+            {spot && <p className="tag-gold mt-3.5 gap-[5px] px-[11px]"><MapPin size={13} /> Meeting at {spot.name}</p>}
+            {!spot && lastSpot && <p className="tag-gold mt-3.5 gap-[5px] px-[11px]"><MapPin size={13} /> {lastSpot}</p>}
             <button
-              className="btn-primary mt-8 w-full py-4 text-base"
+              className="btn-primary mt-[26px] h-12 w-full text-[15px] shadow-[0_0_30px_-10px_#FF6B5B]"
               onClick={() => {
                 setSharing(true)
                 requestHeading()
@@ -215,8 +216,8 @@ export default function Find() {
             >
               Start finding
             </button>
-            <p className="mt-4 flex items-center gap-2 text-xs text-mist"><ShieldCheck size={14} className="text-mint" /> Never stored. Peer-to-peer over an encrypted channel.</p>
-          </motion.div>
+            <p className="mt-3.5 flex items-center gap-1.5 text-xs text-dusk-500"><ShieldCheck size={14} className="text-ember" /> Never stored. Peer-to-peer over an encrypted channel.</p>
+          </div>
         ) : view === 'map' ? (
           <Suspense fallback={<Spinner />}>
             <CampusMap3D
@@ -232,10 +233,10 @@ export default function Find() {
               insetBottom={96}
             />
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-2">
-              <div className="glass pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-3xl bg-night/85 p-3 pl-4 shadow-card">
+              <div className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-card bg-surface/90 p-3 pl-4 shadow-card backdrop-blur-[20px]">
                 <div className="min-w-0 flex-1">
-                  <p className="h-display text-3xl leading-none tabular-nums">{d !== null ? formatDistance(d) : '—'}</p>
-                  <p className="mt-1 truncate text-xs text-mist">
+                  <p className="text-[32px] font-medium leading-none tracking-[-0.01em] tabular-nums">{d !== null ? formatDistance(d) : '—'}</p>
+                  <p className="mt-1 truncate text-xs" style={{ color: z.color }}>
                     {peerFix ? nearLabel ?? z.label : spot ? `Head to ${spot.name}` : lastSpot ?? `Waiting for ${name}…`}
                   </p>
                 </div>
@@ -247,26 +248,26 @@ export default function Find() {
                       mapRef.current?.recenter()
                     }}
                   >
-                    <LocateFixed size={16} /> Follow
+                    <GpsFix size={16} /> Follow
                   </button>
                 )}
               </div>
             </div>
           </Suspense>
         ) : (
-          <div className="flex h-full flex-col items-center justify-center px-6">
+          <div className="flex h-full flex-col items-center justify-center px-6" style={{ animation: 'fadeIn .6s both' }}>
             {/* radar */}
-            <div className="relative aspect-square w-full max-w-[min(80vw,380px)]">
-              {[1, 0.72, 0.44].map((s) => (
-                <div key={s} className="absolute rounded-full border border-white/10" style={{ inset: `${(1 - s) * 50}%` }} />
+            <div className="relative aspect-square w-full max-w-[min(80vw,340px)]">
+              {[0, 16, 32].map((s) => (
+                <div key={s} className="absolute rounded-full shadow-[inset_0_0_0_1px_#433632]" style={{ inset: `${s}%` }} />
               ))}
               {[0, 1, 2].map((i) => (
                 <motion.span key={i} className="absolute inset-0 rounded-full border-2" style={{ borderColor: z.color }} animate={{ scale: [0.15, 1], opacity: [0.7, 0] }} transition={{ duration: z.pulse * 1.6, repeat: Infinity, delay: (i * z.pulse * 1.6) / 3, ease: 'easeOut' }} />
               ))}
-              <motion.div className="absolute inset-0 rounded-full" style={{ background: `conic-gradient(from 0deg, transparent 0deg, ${z.color}33 50deg, transparent 70deg)` }} animate={{ rotate: 360 }} transition={{ duration: 3, repeat: Infinity, ease: 'linear' }} />
+              <motion.div className="absolute inset-0 rounded-full" style={{ background: 'conic-gradient(from 0deg, transparent 0deg, rgba(255,107,91,.26) 50deg, transparent 72deg)' }} animate={{ rotate: 360 }} transition={{ duration: 3, repeat: Infinity, ease: 'linear' }} />
               {/* north marker */}
               <motion.div className="absolute inset-0" animate={{ rotate: heading !== null ? -heading : 0 }} transition={{ type: 'spring', stiffness: 60, damping: 15 }}>
-                <span className="absolute left-1/2 top-1 -translate-x-1/2 text-[10px] font-bold text-mist">N</span>
+                <span className="absolute left-1/2 top-1.5 -translate-x-1/2 text-[10px] font-semibold text-dusk-500">N</span>
               </motion.div>
               {/* peer / spot dot */}
               {dot && (
@@ -274,57 +275,60 @@ export default function Find() {
                   {peerFix ? (
                     <div className="relative">
                       <motion.span className="absolute -inset-2 rounded-full" style={{ background: z.color }} animate={{ opacity: [0.5, 0], scale: [1, 1.8] }} transition={{ duration: 1.2, repeat: Infinity }} />
-                      <Avatar profile={peer} size={40} ring />
+                      <span className="block rounded-full shadow-[0_0_0_2px_#1F1517,0_0_0_3.5px_currentColor]" style={{ color: z.color }}><Avatar profile={peer} size={40} /></span>
                     </div>
                   ) : (
-                    <span className="grid h-9 w-9 place-items-center rounded-full bg-gold/20 text-lg">{spot?.emoji}</span>
+                    <span className="grid h-9 w-9 place-items-center rounded-full bg-surface text-ember-300 shadow-[inset_0_0_0_1px_#FF6B5B]">{spot && <Glyph e={spot.emoji} size={18} />}</span>
                   )}
                 </motion.div>
               )}
               {/* centre: you + arrow */}
               <div className="absolute inset-0 grid place-items-center">
                 <motion.div animate={{ rotate: rel }} transition={{ type: 'spring', stiffness: 70, damping: 14 }} className={b === null ? 'opacity-30' : ''}>
-                  <div className="grid h-20 w-20 place-items-center rounded-full border border-white/15 bg-night/90 shadow-card backdrop-blur" style={{ boxShadow: `0 0 40px -6px ${z.color}` }}>
-                    <Navigation size={32} style={{ color: z.color, transform: 'rotate(-45deg)' }} fill={z.color} />
+                  <div className="grid h-[76px] w-[76px] place-items-center rounded-full bg-surface/90 transition-shadow duration-1000" style={{ boxShadow: `inset 0 0 0 1px #5C4D46, 0 0 ${d !== null ? Math.round(30 + Math.max(0, 142 - d) / 2) : 30}px -4px ${z.color}` }}>
+                    <NavigationArrow size={30} weight="fill" style={{ color: z.color, transform: 'rotate(45deg)' }} />
                   </div>
                 </motion.div>
               </div>
             </div>
 
             {/* readout */}
-            <div className="mt-8 text-center">
+            <div className="mt-[22px] flex flex-col items-center text-center">
               <AnimatePresence mode="wait">
-                <motion.p key={z.label} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="text-sm font-semibold uppercase tracking-[0.18em]" style={{ color: z.color }}>
+                <motion.p key={z.label} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="text-xs uppercase tracking-[0.16em] transition-colors duration-500" style={{ color: z.color }}>
                   {peerFix ? z.label : spot ? `Head to ${spot.name}` : `Waiting for ${name}…`}
                 </motion.p>
               </AnimatePresence>
-              <p className="h-display mt-2 text-7xl tabular-nums">{d !== null ? formatDistance(d) : '—'}</p>
+              <p className="mt-1 text-[68px] font-medium leading-none tracking-[-0.01em] tabular-nums">{d !== null ? formatDistance(d) : '—'}</p>
+              <div className="mt-3.5 h-0.5 w-[200px] overflow-hidden rounded-sm bg-dusk-800">
+                <div className="h-full bg-ember-grad shadow-[0_0_10px_#FF6B5B] transition-[width] duration-1000" style={{ width: `${d !== null ? Math.round((1 - Math.min(1, d / 400)) * 100) : 0}%` }} />
+              </div>
               {b !== null && (
-                <p className="mt-1 text-mist">
+                <p className="mt-2 text-sm text-dusk-400">
                   {heading !== null ? 'Follow the arrow' : `Towards the ${compassWord(b)}`}
                 </p>
               )}
-              {nearLabel && <p className="chip mx-auto mt-3 border-iris/30 bg-iris/10 text-iris">📍 {nearLabel}</p>}
-              {!peerFix && <p className="mt-3 text-sm text-mist">{peerLive ? `${name} is here — waiting for their GPS…` : `Ask ${name} to open Find too.`}</p>}
-              {!peerFix && !spot && lastSpot && <p className="mt-1 text-xs text-iris">{lastSpot}</p>}
-              {error && <p className="mt-3 text-sm text-ember">{error}</p>}
-              {fix && fix.acc > 30 && <p className="mt-3 text-xs text-gold">GPS accuracy ±{Math.round(fix.acc)} m — open sky helps.</p>}
+              {nearLabel && <p className="tag-gold mt-3.5 gap-[5px] px-[11px]" style={{ animation: 'pop .45s both' }}><MapPin size={13} /> {nearLabel}</p>}
+              {!peerFix && <p className="mt-3 text-sm text-dusk-400">{peerLive ? `${name} is here — waiting for their GPS…` : `Ask ${name} to open Find too.`}</p>}
+              {!peerFix && !spot && lastSpot && <p className="mt-1 text-xs text-gold-300">{lastSpot}</p>}
+              {error && <p className="mt-3 text-sm text-ember-300">{error}</p>}
+              {fix && fix.acc > 30 && <p className="mt-3 text-xs text-gold-300">GPS accuracy ±{Math.round(fix.acc)} m — open sky helps.</p>}
             </div>
           </div>
         )}
       </div>
 
       {sharing && (
-        <div className="relative z-20 flex items-center justify-center gap-2 px-4 pb-[calc(var(--safe-bottom)+20px)] pt-3">
+        <div className="relative z-20 flex shrink-0 items-center justify-center gap-2 px-4 pb-[calc(var(--safe-bottom)+22px)] pt-3">
           {heading === null && (
-            <button className="btn-ghost px-4" onClick={requestHeading} aria-label="Enable compass">
+            <button className="btn-ghost h-[46px] px-4" onClick={requestHeading} aria-label="Enable compass">
               <Compass size={18} /> <span className="hidden sm:inline">Compass</span>
             </button>
           )}
-          <motion.button whileTap={{ scale: 0.92 }} className="btn-primary whitespace-nowrap" onClick={() => chan.current?.send('flash')}>
-            <Zap size={18} /> Flash their screen
+          <motion.button whileTap={{ scale: 0.95 }} className="btn-primary h-[46px] whitespace-nowrap px-[18px] text-[15px] shadow-[0_0_26px_-8px_#FF6B5B]" onClick={() => chan.current?.send('flash')}>
+            <Lightning size={17} weight="fill" /> Flash their screen
           </motion.button>
-          <button className="btn-ghost px-4" onClick={() => setSharing(false)}>Stop</button>
+          <button className="btn-ghost h-[46px] px-4 text-[15px]" onClick={() => setSharing(false)}>Stop</button>
         </div>
       )}
     </div>
@@ -336,8 +340,8 @@ function YouDot() {
   return (
     <span className="relative grid h-6 w-6 place-items-center">
       <motion.span className="absolute inset-0 rounded-full bg-ember" animate={{ scale: [1, 2.4], opacity: [0.5, 0] }} transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut' }} />
-      <span className="relative h-5 w-5 rounded-full border-[3px] border-white bg-ember shadow-glow" />
-      <span className="absolute top-full mt-1 rounded-full bg-night/90 px-1.5 text-[10px] font-bold text-white">You</span>
+      <span className="relative h-5 w-5 rounded-full border-[3px] border-cream bg-ember shadow-glow" />
+      <span className="absolute top-full mt-1 rounded-full bg-surface/90 px-1.5 text-[10px] font-semibold text-cream">You</span>
     </span>
   )
 }

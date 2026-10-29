@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import type { Profile } from '../lib/types'
-import { hueFor, initials, isOnline } from '../lib/util'
+import { initials, isOnline, toneFor } from '../lib/util'
 
 interface Props {
   profile: Pick<Profile, 'id' | 'first_name' | 'alias' | 'photos' | 'last_seen' | 'blur_photos'>
@@ -9,17 +9,18 @@ interface Props {
   ring?: boolean
   showOnline?: boolean
   className?: string
+  /** shares a view-transition name so the avatar glides between screens (one per page) */
+  vt?: boolean
 }
 
-export function Avatar({ profile, size = 48, blur, ring, showOnline, className }: Props) {
+export function Avatar({ profile, size = 48, blur, ring, showOnline, className, vt }: Props) {
   const photo = profile.photos?.[0]
-  const hue = hueFor(profile.id)
   return (
-    <div className={clsx('relative shrink-0', className)} style={{ width: size, height: size }}>
+    <div className={clsx('relative shrink-0', className)} style={{ width: size, height: size, viewTransitionName: vt ? `peer-${profile.id.slice(-12)}` : undefined }}>
       <div
-        className={clsx('h-full w-full overflow-hidden rounded-full', ring && 'p-[2px] bg-ember-grad')}
+        className={clsx('h-full w-full overflow-hidden rounded-full', ring && 'bg-ember-grad p-[2px]')}
       >
-        <div className="h-full w-full overflow-hidden rounded-full bg-night">
+        <div className={clsx('h-full w-full overflow-hidden rounded-full bg-night', ring && 'ring-2 ring-ink')}>
           {photo ? (
             <img
               src={photo}
@@ -29,11 +30,8 @@ export function Avatar({ profile, size = 48, blur, ring, showOnline, className }
             />
           ) : (
             <div
-              className="grid h-full w-full place-items-center font-display text-white"
-              style={{
-                background: `linear-gradient(135deg, hsl(${hue} 70% 55%), hsl(${(hue + 50) % 360} 70% 40%))`,
-                fontSize: size * 0.42,
-              }}
+              className={clsx('grid h-full w-full place-items-center font-medium text-cream', blur && 'blur-[6px]')}
+              style={{ background: toneFor(profile.id), fontSize: Math.round(size * 0.42) }}
             >
               {initials(profile)}
             </div>
@@ -42,8 +40,8 @@ export function Avatar({ profile, size = 48, blur, ring, showOnline, className }
       </div>
       {showOnline && isOnline(profile) && (
         <span
-          className="absolute bottom-0 right-0 block rounded-full border-2 border-ink bg-mint"
-          style={{ width: Math.max(10, size * 0.24), height: Math.max(10, size * 0.24) }}
+          className="absolute bottom-0 right-0 block rounded-full bg-mint shadow-[0_0_0_2.5px_#1F1517]"
+          style={{ width: Math.max(10, Math.round(size * 0.22)), height: Math.max(10, Math.round(size * 0.22)) }}
         />
       )}
     </div>

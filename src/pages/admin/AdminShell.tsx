@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { ArrowLeft, Flag, LayoutDashboard, ScrollText, ShieldCheck, UsersRound, CalendarDays, Wallet } from 'lucide-react'
+import { ArrowLeft, CalendarDots, Flag, Scroll, ShieldCheck, SquaresFour, UsersThree, Wallet } from '@phosphor-icons/react'
 import { NavLink, Navigate, useLocation, useOutlet } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
@@ -8,12 +8,12 @@ import { LogoMark } from '../../components/Logo'
 import { Aurora } from '../../components/Aurora'
 
 const NAV = [
-  { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
+  { to: '/admin', label: 'Overview', icon: SquaresFour, end: true },
   { to: '/admin/reports', label: 'Reports', icon: Flag },
-  { to: '/admin/users', label: 'Users', icon: UsersRound },
-  { to: '/admin/hangouts', label: 'Hangouts', icon: CalendarDays },
+  { to: '/admin/users', label: 'Users', icon: UsersThree },
+  { to: '/admin/hangouts', label: 'Hangouts', icon: CalendarDots },
   { to: '/admin/payments', label: 'Payments', icon: Wallet },
-  { to: '/admin/log', label: 'Audit log', icon: ScrollText },
+  { to: '/admin/log', label: 'Audit log', icon: Scroll },
 ]
 
 export function AdminShell() {
@@ -49,11 +49,11 @@ export function AdminShell() {
           {NAV.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end}>
               {({ isActive }) => (
-                <div className={`relative flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold transition ${isActive ? 'text-white' : 'text-mist hover:text-white'}`}>
-                  {isActive && <motion.span layoutId="admin-pill" className="absolute inset-0 rounded-2xl border border-line bg-white/[0.07]" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
+                <div className={`relative flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold transition ${isActive ? 'text-cream' : 'text-mist hover:text-cream'}`}>
+                  {isActive && <motion.span layoutId="admin-pill" className="absolute inset-0 rounded-2xl border border-line bg-cream/[0.07]" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
                   <Icon size={18} className="relative" />
                   <span className="relative">{label}</span>
-                  {label === 'Reports' && openReports > 0 && <span className="relative ml-auto rounded-full bg-ember px-2 py-0.5 text-xs text-ink">{openReports}</span>}
+                  {label === 'Reports' && openReports > 0 && <span className="relative ml-auto rounded-full bg-ember px-2 py-0.5 text-xs text-cocoa">{openReports}</span>}
                 </div>
               )}
             </NavLink>
@@ -76,7 +76,7 @@ export function AdminShell() {
             {NAV.map(({ to, label, end }) => (
               <NavLink key={to} to={to} end={end} className="relative shrink-0">
                 {({ isActive }) => (
-                  <span className={`relative block rounded-full px-3.5 py-2 text-sm font-semibold ${isActive ? 'text-ink' : 'text-mist'}`}>
+                  <span className={`relative block rounded-full px-3.5 py-2 text-sm font-semibold ${isActive ? 'text-cocoa' : 'text-mist'}`}>
                     {isActive && <motion.span layoutId="admin-tab" className="absolute inset-0 rounded-full bg-gold" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
                     <span className="relative">{label}{label === 'Reports' && openReports > 0 ? ` · ${openReports}` : ''}</span>
                   </span>

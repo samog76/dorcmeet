@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Ban, Check, X } from 'lucide-react'
+import { Check, Prohibit, X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
 import { adminApi, type AdminReport } from '../../lib/admin'
 import { ago, hueFor } from '../../lib/util'
@@ -64,8 +64,8 @@ export default function Reports() {
       <div className="glass mt-6 inline-flex rounded-2xl p-1">
         {TABS.map((t) => (
           <button key={t.id} onClick={() => setStatus(t.id)} className="relative rounded-xl px-4 py-2 text-sm font-semibold">
-            {status === t.id && <motion.span layoutId="report-tab" className="absolute inset-0 rounded-xl bg-white/10" />}
-            <span className={`relative ${status === t.id ? 'text-white' : 'text-mist'}`}>{t.label}</span>
+            {status === t.id && <motion.span layoutId="report-tab" className="absolute inset-0 rounded-xl bg-cream/10" />}
+            <span className={`relative ${status === t.id ? 'text-cream' : 'text-mist'}`}>{t.label}</span>
           </button>
         ))}
       </div>
@@ -83,7 +83,7 @@ export default function Reports() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="chip border-ember/30 bg-ember/10 text-ember">{r.reason}</span>
                     {r.reports_against > 1 && <span className="chip border-gold/30 bg-gold/10 text-gold">{r.reports_against} reports on this person</span>}
-                    {r.reported_suspended && <span className="chip"><Ban size={13} /> Already suspended</span>}
+                    {r.reported_suspended && <span className="chip"><Prohibit size={13} /> Already suspended</span>}
                   </div>
                   <span className="text-xs text-mist">{ago(r.created_at)} · {r.status}</span>
                 </div>
@@ -93,7 +93,7 @@ export default function Reports() {
                     { role: 'Reported', id: r.reported_id, name: r.reported_name, email: r.reported_email, photo: r.reported_photo },
                     { role: 'Reported by', id: r.reporter_id, name: r.reporter_name, email: r.reporter_email, photo: r.reporter_photo },
                   ].map((u) => (
-                    <button key={u.role} onClick={() => setViewing({ id: u.id, email: u.email })} className="flex items-center gap-3 rounded-2xl border border-line bg-white/[0.03] p-3 text-left hover:bg-white/[0.06]">
+                    <button key={u.role} onClick={() => setViewing({ id: u.id, email: u.email })} className="flex items-center gap-3 rounded-2xl border border-line bg-cream/[0.03] p-3 text-left hover:bg-cream/[0.06]">
                       <Mini id={u.id} name={u.name} photo={u.photo} />
                       <div className="min-w-0">
                         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-mist">{u.role}</p>
@@ -103,7 +103,7 @@ export default function Reports() {
                     </button>
                   ))}
                 </div>
-                {r.details && <p className="mt-3 text-sm text-white/85">“{r.details}”</p>}
+                {r.details && <p className="mt-3 text-sm text-cream/85">“{r.details}”</p>}
 
                 {r.status === 'open' ? (
                   <div className="mt-4">
@@ -112,7 +112,7 @@ export default function Reports() {
                       <button className="btn-ghost" onClick={() => act(r, 'dismissed')}><X size={16} /> Dismiss</button>
                       <button className="btn-ghost" onClick={() => act(r, 'actioned')}><Check size={16} /> Warned / resolved</button>
                       <button className="btn border border-ember/40 bg-ember/15 text-ember hover:bg-ember/25" disabled={r.reported_suspended} onClick={() => act(r, 'actioned', true)}>
-                        <Ban size={16} /> Suspend user
+                        <Prohibit size={16} /> Suspend user
                       </button>
                     </div>
                   </div>

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useMemo } from 'react'
+import { HandWaving, StarFour } from '@phosphor-icons/react'
 import type { Profile } from '../lib/types'
 import { Avatar } from './Avatar'
 
@@ -11,101 +11,61 @@ interface Props {
   onClose: () => void
 }
 
-export function MatchCelebration({ me, peer, crush, onChat, onClose }: Props) {
-  const particles = useMemo(
-    () =>
-      Array.from({ length: 36 }, (_, i) => ({
-        id: i,
-        angle: (i / 36) * Math.PI * 2 + Math.random() * 0.3,
-        dist: 140 + Math.random() * 180,
-        size: 6 + Math.random() * 10,
-        color: ['#FF6B5B', '#FFB547', '#8B7CFF', '#4FE3C1', '#ffffff'][i % 5],
-        delay: 0.45 + Math.random() * 0.15,
-      })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [peer?.id],
-  )
+const RING = 'cubic-bezier(.3,1.25,.4,1)'
 
+/** "Rings": the logo's two circles slide in from either side and overlap around you both. */
+export function MatchCelebration({ me, peer, crush, onChat, onClose }: Props) {
   return (
     <AnimatePresence>
       {peer && (
         <motion.div
-          className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-ink/90 px-6 backdrop-blur-xl"
+          className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-ink/[0.88] px-[26px] backdrop-blur-[24px]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
+          transition={{ duration: 0.4 }}
           role="dialog"
           aria-modal
         >
-          <div className="relative flex w-full max-w-sm flex-col items-center text-center">
-            <div className="relative mb-10 flex h-40 items-center justify-center">
-              {particles.map((p) => (
-                <motion.span
-                  key={p.id}
-                  className="absolute rounded-full"
-                  style={{ width: p.size, height: p.size, background: p.color }}
-                  initial={{ x: 0, y: 0, opacity: 0, scale: 0 }}
-                  animate={{ x: Math.cos(p.angle) * p.dist, y: Math.sin(p.angle) * p.dist, opacity: [0, 1, 0], scale: [0, 1, 0.6] }}
-                  transition={{ duration: 1.3, delay: p.delay, ease: 'easeOut' }}
-                />
-              ))}
-              <motion.div
-                initial={{ x: -160, rotate: -20, opacity: 0 }}
-                animate={{ x: -38, rotate: -8, opacity: 1 }}
-                transition={{ type: 'spring', stiffness: 220, damping: 14, delay: 0.1 }}
-                className="absolute"
+          <div className="flex w-full max-w-[360px] flex-col items-center text-center">
+            <div className="relative mb-[26px] grid h-[190px] w-[300px] place-items-center">
+              <span className="absolute h-[90px] w-[90px] rounded-full bg-[radial-gradient(circle,#FF6B5B,transparent_70%)]" style={{ animation: 'breathe 2s 1.1s infinite both' }} />
+              <div
+                className="absolute left-1/2 top-1/2 -ml-[118px] -mt-[74px] grid h-[148px] w-[148px] place-items-center rounded-full shadow-[inset_0_0_0_3px_#FF6B5B,0_0_30px_-6px_#FF6B5B]"
+                style={{ animation: `ringL 1.1s ${RING} both` }}
               >
-                {me && <Avatar profile={me} size={128} ring />}
-              </motion.div>
-              <motion.div
-                initial={{ x: 160, rotate: 20, opacity: 0 }}
-                animate={{ x: 38, rotate: 8, opacity: 1 }}
-                transition={{ type: 'spring', stiffness: 220, damping: 14, delay: 0.1 }}
-                className="absolute"
+                <span style={{ animation: 'pop .6s .6s both' }}>{me && <Avatar profile={me} size={120} />}</span>
+              </div>
+              <div
+                className="absolute left-1/2 top-1/2 -ml-[30px] -mt-[74px] grid h-[148px] w-[148px] place-items-center rounded-full shadow-[inset_0_0_0_3px_#FFB79F,0_0_30px_-6px_#FFB79F]"
+                style={{ animation: `ringR 1.1s ${RING} both` }}
               >
-                <Avatar profile={peer} size={128} ring />
-              </motion.div>
-              <motion.div
-                className="absolute z-10 grid h-14 w-14 place-items-center rounded-full bg-ember-grad text-2xl shadow-glow"
-                initial={{ scale: 0 }}
-                animate={{ scale: [0, 1.35, 1] }}
-                transition={{ delay: 0.45, duration: 0.5 }}
+                <span style={{ animation: 'pop .6s .7s both' }}><Avatar profile={peer} size={120} /></span>
+              </div>
+              <span
+                className="relative z-[2] grid h-11 w-11 place-items-center rounded-full bg-ink text-ember-200 shadow-[inset_0_0_0_1.5px_#FF6B5B,0_0_30px_#FF6B5B]"
+                style={{ animation: 'badgePop .7s 1s both' }}
               >
-                {crush ? '🤫' : '✦'}
-              </motion.div>
+                <StarFour size={20} weight="fill" />
+              </span>
             </div>
-            <motion.p
-              className="text-xs font-semibold uppercase tracking-[0.3em] text-gold"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.6 }}
-            >
+            <p className="text-[10px] uppercase tracking-[0.14em] text-ember-300" style={{ animation: 'rise .6s .95s both' }}>
               {crush ? 'Mutual secret crush' : 'It’s mutual'}
-            </motion.p>
-            <motion.h2
-              className="h-display mt-2 text-5xl"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.7 }}
-            >
-              You & <span className="italic text-grad">{peer.first_name || peer.alias}</span>
-            </motion.h2>
-            <motion.p className="mt-3 text-mist" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.85 }}>
+            </p>
+            <h2 className="mt-2 font-display text-[38px] font-normal leading-[1.02] tracking-[-0.01em]" style={{ animation: 'rise .6s 1s both' }}>
+              You & <span className="text-grad pr-[.08em]">{peer.first_name || peer.alias}</span>
+            </h2>
+            <p className="mt-2 text-dusk-400" style={{ animation: 'rise .6s 1.08s both' }}>
               Only the two of you can see this. Say something nice.
-            </motion.p>
-            <motion.div
-              className="mt-8 flex w-full flex-col gap-3"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.95 }}
-            >
-              <button className="btn-primary w-full py-4 text-base" onClick={onChat}>
-                Say hi 👋
+            </p>
+            <div className="mt-[26px] flex w-full flex-col gap-2" style={{ animation: 'rise .6s 1.16s both' }}>
+              <button className="btn-primary h-12 w-full text-[15px] shadow-[0_0_30px_-8px_#FF6B5B]" onClick={onChat}>
+                <HandWaving size={18} /> Say hi
               </button>
-              <button className="btn-ghost w-full" onClick={onClose}>
+              <button className="btn-ghost h-11 w-full" onClick={onClose}>
                 Keep exploring
               </button>
-            </motion.div>
+            </div>
           </div>
         </motion.div>
       )}

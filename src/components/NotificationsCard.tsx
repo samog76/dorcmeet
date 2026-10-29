@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Bell, BellOff, Send, Smartphone } from 'lucide-react'
+import { Bell, BellSlash, DeviceMobile, PaperPlaneRight } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { disablePush, enablePush, pushState, sendTestPush, showPreviews, syncPush, type PushState } from '../lib/push'
 import { useToast } from '../context/ToastContext'
@@ -49,14 +49,14 @@ export function NotificationsCard() {
   if (!state) return null
 
   return (
-    <div className="card p-5">
+    <div className="rounded-card bg-surface p-4">
       <div className="flex items-center gap-4">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-ember/15 text-ember">
-          {state === 'on' ? <Bell size={20} /> : <BellOff size={20} />}
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-ember/10 text-ember shadow-[inset_0_0_0_1px_#5E2620]">
+          {state === 'on' ? <Bell size={20} /> : <BellSlash size={20} />}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">Message notifications</p>
-          <p className="mt-0.5 text-sm text-mist">
+          <p className="font-medium">Message notifications</p>
+          <p className="mt-0.5 text-[13px] text-dusk-500">
             {state === 'on' && 'On for this device.'}
             {state === 'off' && 'Get notified about new messages and calls.'}
             {state === 'denied' && 'Blocked — allow notifications for dorcmeet in your browser or phone settings.'}
@@ -69,14 +69,14 @@ export function NotificationsCard() {
 
       {state === 'needs-install' && (
         <button className="btn-ghost mt-4 w-full" onClick={() => setInstallOpen(true)}>
-          <Smartphone size={16} /> Add to Home Screen
+          <DeviceMobile size={16} /> Add to Home Screen
         </button>
       )}
 
       {state === 'on' && (
         <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="mt-4 flex items-center gap-4 border-t border-line pt-4">
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold">Show name & message</p>
+            <p className="text-sm font-medium">Show name & message</p>
             <p className="mt-0.5 text-xs text-mist">Off: notifications just say “You have a new message”, so nothing shows on your lock screen.</p>
           </div>
           <Switch
@@ -92,7 +92,7 @@ export function NotificationsCard() {
 
       {state === 'on' && (
         <button className="btn-ghost mt-4 w-full text-sm" onClick={test} disabled={busy}>
-          <Send size={16} /> Send a test notification
+          <PaperPlaneRight size={16} /> PaperPlaneRight a test notification
         </button>
       )}
       <InstallSheet open={installOpen} onClose={() => setInstallOpen(false)} />

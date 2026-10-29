@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, BadgeCheck, Link2, Mail } from 'lucide-react'
+import { ArrowLeft, EnvelopeSimple, LinkSimple, SealCheck } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -99,39 +99,42 @@ export default function Auth() {
   }
 
   return (
-    <div className="noise relative flex min-h-dvh flex-col bg-ink">
+    <div className="relative flex min-h-dvh flex-col bg-ink">
       <Aurora />
-      <div className="relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-10 pt-[calc(var(--safe-top)+20px)]">
+      <div className="relative z-10 mx-auto flex w-full max-w-[460px] flex-1 flex-col px-[22px] pb-[30px] pt-[calc(var(--safe-top)+16px)]">
         {step === 'email' ? (
-          <Link to="/" className="flex items-center gap-2 text-mist hover:text-white">
-            <ArrowLeft size={18} /> Back
+          <Link to="/" className="btn-text self-start text-dusk-400 hover:text-cream">
+            <ArrowLeft size={16} /> Back
           </Link>
         ) : (
-          <button onClick={() => { setStep('email'); setError(null) }} className="flex items-center gap-2 self-start text-mist hover:text-white">
-            <ArrowLeft size={18} /> Change email
+          <button onClick={() => { setStep('email'); setError(null) }} className="btn-text self-start text-dusk-400 hover:text-cream">
+            <ArrowLeft size={16} /> Change email
           </button>
         )}
 
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mt-10 flex flex-1 flex-col">
-          <div className="flex items-center gap-2.5">
-            <LogoMark size={40} />
-            <Wordmark className="text-3xl" />
-          </div>
+        <div className="flex flex-1 flex-col">
+          {step === 'email' && (
+            <div className="mt-9 flex animate-rise items-center gap-2.5">
+              <LogoMark size={36} animate={false} />
+              <Wordmark className="text-[31px]" />
+            </div>
+          )}
 
           <AnimatePresence mode="wait">
             {step === 'email' ? (
               <motion.div key="email" initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.25 }}>
-                <h1 className="h-display mt-10 text-5xl leading-none">
-                  Babcockians <span className="italic text-grad">only.</span>
+                <h1 className="h-display mt-[34px] text-[42px] leading-[1.02]" style={{ animation: 'rise .6s .08s both' }}>
+                  Babcockians <span className="text-grad">only.</span>
                 </h1>
-                <p className="mt-3 text-mist">Enter your school email and we’ll send you a 6-digit code. No passwords to remember.</p>
+                <p className="mt-2.5 text-dusk-400" style={{ animation: 'rise .6s .14s both' }}>Enter your school email and we’ll send you a 6-digit code. No passwords to remember.</p>
 
                 <form
                   onSubmit={(e) => {
                     e.preventDefault()
                     sendCode()
                   }}
-                  className="mt-8 space-y-4"
+                  className="mt-7 space-y-4"
+                  style={{ animation: 'rise .6s .2s both' }}
                 >
                   <div>
                     <label className="label" htmlFor="email">Babcock email</label>
@@ -140,7 +143,7 @@ export default function Auth() {
                         id="email"
                         type="email"
                         inputMode="email"
-                        className={`input pr-11 ${typedDomain && !valid ? 'border-ember/50' : ''}`}
+                        className={`input h-[46px] pr-10 ${typedDomain && !valid ? 'border-ember/50' : ''}`}
                         value={email}
                         onChange={(e) => {
                           setEmail(e.target.value)
@@ -153,47 +156,47 @@ export default function Auth() {
                       />
                       <AnimatePresence>
                         {valid && (
-                          <motion.span initial={{ scale: 0, rotate: -45 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }} className="absolute right-3 top-1/2 -translate-y-1/2 text-mint">
-                            <BadgeCheck size={20} />
+                          <motion.span initial={{ scale: 0, rotate: -90 }} animate={{ scale: [0, 1.3, 1], rotate: [-90, 10, 0] }} exit={{ scale: 0 }} transition={{ duration: 0.5 }} className="absolute right-3 top-1/2 -mt-2.5 text-ember">
+                            <SealCheck size={20} weight="fill" />
                           </motion.span>
                         )}
                       </AnimatePresence>
                     </div>
                     <AnimatePresence>
                       {typedDomain && !valid && (
-                        <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="mt-2 text-sm text-ember">
+                        <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="mt-2 text-[13px] text-ember-300">
                           Only @babcock.edu.ng addresses can join.
                         </motion.p>
                       )}
                     </AnimatePresence>
                   </div>
                   <ErrorNote error={error} />
-                  <button className="btn-primary w-full py-4 text-base" disabled={busy || !valid}>
+                  <button className="btn-primary h-12 w-full text-[15px]" disabled={busy || !valid}>
                     {busy ? 'Sending code…' : 'Send my code'}
                   </button>
                 </form>
-                <p className="mt-6 text-center text-sm text-mist">New or returning — it’s the same. We’ll create your account on first sign-in.</p>
+                <p className="mt-[18px] text-center text-[13px] text-dusk-500">New or returning — it’s the same. We’ll create your account on first sign-in.</p>
               </motion.div>
             ) : (
               <motion.div key="code" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 30 }} transition={{ duration: 0.25 }}>
-                <motion.div className="mt-10 grid h-16 w-16 place-items-center rounded-[1.4rem] bg-iris/15 text-iris" animate={{ rotate: [0, -8, 8, 0] }} transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 1.4 }}>
-                  <Mail size={28} />
-                </motion.div>
-                <h1 className="h-display mt-6 text-5xl leading-none">
-                  Check your <span className="italic text-grad">inbox.</span>
+                <span className="mt-10 grid h-14 w-14 place-items-center rounded-card bg-ember/10 text-ember shadow-[inset_0_0_0_1px_#A8402F]" style={{ animation: 'wiggle 1.6s 1s infinite' }}>
+                  <EnvelopeSimple size={26} />
+                </span>
+                <h1 className="h-display mt-[22px] animate-rise text-[42px] leading-[1.02]">
+                  Check your <span className="text-grad">inbox.</span>
                 </h1>
-                <p className="mt-3 text-mist">
-                  We sent a {CODE_LENGTH}-digit code to <span className="break-all text-white">{clean}</span>. It may take a minute — check spam too.
+                <p className="mt-2.5 text-dusk-400" style={{ animation: 'rise .6s .06s both' }}>
+                  We sent a {CODE_LENGTH}-digit code to <span className="break-all text-cream">{clean}</span>. It may take a minute — check spam too.
                 </p>
 
-                <motion.div key={shake} animate={shake ? { x: [0, -12, 12, -8, 8, 0] } : {}} transition={{ duration: 0.4 }} className="mt-8 flex justify-between gap-2">
+                <motion.div key={shake} animate={shake ? { x: [0, -10, 10, -6, 6, 0] } : {}} transition={{ duration: 0.45 }} className="mt-7 flex justify-between gap-2">
                   {code.map((d, i) => (
                     <motion.input
                       key={i}
                       ref={(el) => (boxes.current[i] = el)}
-                      initial={{ opacity: 0, y: 12 }}
+                      initial={{ opacity: 0, y: 18 }}
                       animate={{ opacity: 1, y: 0, scale: d ? [1, 1.08, 1] : 1 }}
-                      transition={{ delay: i * 0.04 }}
+                      transition={{ delay: i * 0.05 }}
                       value={d}
                       inputMode="numeric"
                       autoComplete={i === 0 ? 'one-time-code' : 'off'}
@@ -226,20 +229,28 @@ export default function Auth() {
                         setDigits(0, e.clipboardData.getData('text'))
                       }}
                       onFocus={(e) => e.target.select()}
-                      className={`h-14 w-full min-w-0 rounded-2xl border bg-white/[0.05] text-center font-display text-3xl outline-none transition focus:border-gold/70 focus:bg-white/[0.08] sm:h-16 ${d ? 'border-gold/40' : 'border-line'}`}
+                      className={`h-[58px] w-full min-w-0 rounded-[14px] bg-surface text-center text-[26px] font-medium tabular-nums caret-gold outline-none transition-shadow duration-[250ms] focus:shadow-[inset_0_0_0_1.5px_#FFB547] ${d ? 'shadow-[inset_0_0_0_1px_rgba(255,181,71,.55)]' : 'shadow-[inset_0_0_0_1px_rgba(255,236,220,.12)]'}`}
                     />
                   ))}
                 </motion.div>
 
+                {busy && (
+                  <>
+                    <div className="relative mt-3.5 h-0.5 overflow-hidden rounded-sm bg-dusk-800">
+                      <span className="absolute inset-0 animate-shimmer bg-[linear-gradient(90deg,transparent,#FF6B5B,transparent)]" />
+                    </div>
+                    <p className="mt-2 text-[13px] text-ember-300">Checking…</p>
+                  </>
+                )}
                 <div className="mt-4">
                   <ErrorNote error={error} />
                 </div>
 
-                <button className="btn-primary mt-4 w-full py-4 text-base" disabled={busy || code.some((d) => !d)} onClick={() => verify(code.join(''))}>
-                  {busy ? 'Checking…' : 'Verify & continue'}
+                <button className="btn-primary mt-4 h-12 w-full text-[15px]" disabled={busy || code.some((d) => !d)} onClick={() => verify(code.join(''))}>
+                  Verify &amp; continue
                 </button>
                 {via === 'supabase' && <LinkSignIn />}
-                <p className="mt-6 text-center text-sm text-mist">
+                <p className="mt-[18px] text-center text-[13px] text-dusk-500">
                   Didn’t get it?{' '}
                   {cooldown > 0 ? (
                     <span className="tabular-nums">Resend in {cooldown}s</span>
@@ -252,8 +263,8 @@ export default function Auth() {
               </motion.div>
             )}
           </AnimatePresence>
-          <p className="mt-auto pt-10 text-center text-xs text-mist/70">By continuing you agree to be kind, keep it respectful, and follow the Student Handbook.</p>
-        </motion.div>
+          <p className="mt-auto pt-[30px] text-center text-[11px] text-dusk-600">By continuing you agree to be kind, keep it respectful, and follow the Student Handbook.</p>
+        </div>
       </div>
     </div>
   )
@@ -277,9 +288,9 @@ function LinkSignIn() {
   }
 
   return (
-    <div className="mt-6 rounded-3xl border border-line bg-white/[0.03] p-4">
+    <div className="mt-6 rounded-card bg-surface p-4">
       <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-3 text-left">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-iris/15 text-iris"><Link2 size={18} /></span>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[14px] bg-ember/10 text-ember shadow-[inset_0_0_0_1px_#5E2620]"><LinkSimple size={18} /></span>
         <span className="text-sm">
           <span className="block font-semibold">Got a link instead of a code?</span>
           <span className="text-mist">Paste it here to sign in.</span>
@@ -289,7 +300,7 @@ function LinkSignIn() {
         {open && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
             <p className="mt-4 text-xs leading-relaxed text-mist">
-              Long-press the link in the email → <span className="text-white">Copy link</span>, then paste below. If you already tapped it and saw a “can’t connect to localhost” page, copy that page’s address instead.
+              Long-press the link in the email → <span className="text-cream">Copy link</span>, then paste below. If you already tapped it and saw a “can’t connect to localhost” page, copy that page’s address instead.
             </p>
             <textarea
               value={link}
@@ -324,7 +335,7 @@ function ErrorNote({ error }: { error: string | null }) {
   return (
     <AnimatePresence>
       {error && (
-        <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="rounded-2xl border border-ember/30 bg-ember/10 px-4 py-3 text-sm text-ember">
+        <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="rounded-[14px] bg-ember/10 px-4 py-3 text-[13px] text-ember-300 shadow-[inset_0_0_0_1px_#5E2620]">
           {error}
         </motion.p>
       )}

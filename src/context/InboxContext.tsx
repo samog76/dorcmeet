@@ -106,7 +106,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
         const id = (p.new as Match).id
         // the swipe RPC usually returns before this event; give it a moment before deciding
         setTimeout(() => {
-          if (!ownMatches.current.has(id)) toast(discreet ? 'Planner synced' : 'You have a new connection ✨', 'success')
+          if (!ownMatches.current.has(id)) toast(discreet ? 'Planner synced' : 'You have a new connection', 'success')
         }, 800)
       })
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'matches' }, () => refresh())

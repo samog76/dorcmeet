@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { BadgeCheck, Crown, LogOut, Save, ShieldCheck, Smartphone, Sparkles } from 'lucide-react'
+import { ArrowRight, CrownSimple, DeviceMobile, FloppyDisk, SealCheck, ShieldCheck, SignOut, Sparkle } from '@phosphor-icons/react'
 import { InstallSheet } from '../components/InstallSheet'
 import { NotificationsCard } from '../components/NotificationsCard'
 import { useInstallState } from '../hooks/useInstallState'
@@ -15,6 +15,7 @@ import { ProfileDetails } from '../components/ProfileDetails'
 import { SettingRow } from '../components/Switch'
 import { AboutFields, BasicsFields, CampusFields, IntentFields, InterestFields, type Draft } from '../components/ProfileForm'
 import type { Profile } from '../lib/types'
+import { toneFor } from '../lib/util'
 
 const TABS = ['Preview', 'Edit', 'Settings'] as const
 
@@ -55,149 +56,159 @@ export default function Me() {
     else setD((x) => (x ? { ...x, ...patch } : x))
   }
 
-  return (
-    <div className="page max-w-2xl">
-      {/* hero */}
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="card relative overflow-hidden p-6">
-        <div className="absolute inset-0 bg-gradient-to-br from-ember/15 via-transparent to-iris/15" />
-        <div className="relative flex items-center gap-5">
-          <div className="relative">
-            <svg className="absolute -inset-2 h-[calc(100%+16px)] w-[calc(100%+16px)] -rotate-90" viewBox="0 0 100 100">
-              <defs>
-                <linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#FF6B5B" />
-                  <stop offset="1" stopColor="#FFB547" />
-                </linearGradient>
-              </defs>
-              <circle cx="50" cy="50" r="47" fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="4" />
-              <motion.circle cx="50" cy="50" r="47" fill="none" stroke="url(#ring-grad)" strokeWidth="4" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: pct / 100 }} transition={{ duration: 1.2, ease: 'easeOut' }} />
-            </svg>
-            <Avatar profile={profile} size={88} />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="h-display truncate text-4xl">{profile.first_name}</h1>
-              {profile.verified && <BadgeCheck className="shrink-0 text-iris" />}
-            </div>
-            <p className="text-sm italic text-mist">“{profile.alias}”</p>
-            <p className="mt-2 text-sm"><span className="font-semibold text-gold">{pct}%</span> <span className="text-mist">profile strength</span></p>
-          </div>
-        </div>
-      </motion.div>
+  const plus = isPlus(profile)
+  const tabIdx = TABS.indexOf(tab)
+  const row = 'flex w-full items-center gap-3.5 rounded-card bg-surface p-4 text-left transition'
 
-      <Link to="/app/plus" className={`mt-4 flex items-center gap-4 rounded-3xl border p-4 transition hover:bg-white/[0.04] ${isPlus(profile) ? 'border-gold/40 bg-gold/[0.07]' : 'border-line bg-surface'}`}>
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-ember-grad text-ink"><Crown size={20} /></span>
+  return (
+    <div className="page max-w-[640px]">
+      {/* hero: the strength ring draws itself in */}
+      <div className="flex items-center gap-[18px] rounded-card bg-[radial-gradient(120%_140%_at_0%_0%,color-mix(in_srgb,#FF6B5B_14%,#2C1F21),#2C1F21_65%)] p-[18px]" style={{ animation: 'rise .5s both' }}>
+        <div className="relative shrink-0">
+          <svg className="absolute -inset-2 h-[calc(100%+16px)] w-[calc(100%+16px)] -rotate-90 overflow-visible" viewBox="0 0 100 100" aria-hidden>
+            <circle cx="50" cy="50" r="47" fill="none" stroke="#433632" strokeWidth="3" />
+            <motion.circle
+              cx="50" cy="50" r="47" fill="none" stroke="#FF6B5B" strokeWidth="3" strokeLinecap="round"
+              style={{ filter: 'drop-shadow(0 0 4px #FF6B5B)' }}
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: pct / 100 }}
+              transition={{ duration: 1.4, delay: 0.2, ease: [0.2, 0.9, 0.2, 1] }}
+            />
+          </svg>
+          <Avatar profile={profile} size={76} />
+        </div>
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            <h1 className="truncate font-display text-[38px] font-normal leading-[1.02] tracking-[-0.01em]">{profile.first_name}</h1>
+            {profile.verified && <SealCheck size={20} weight="fill" className="shrink-0 text-ember" />}
+          </div>
+          <p className="text-[13px] text-dusk-400">“{profile.alias}”</p>
+          <p className="mt-1.5 text-[13px]"><span className="font-medium text-ember">{pct}%</span> <span className="text-dusk-500">profile strength</span></p>
+        </div>
+      </div>
+
+      <Link to="/app/plus" className={`${row} mt-2.5 ${plus ? 'shadow-[inset_0_0_0_1px_#FFB547]' : 'shadow-[inset_0_0_0_1px_#5E2620] hover:shadow-[inset_0_0_0_1px_#FF6B5B]'}`} style={{ animation: 'rise .5s .06s both' }}>
+        <CrownSimple size={22} weight={plus ? 'fill' : 'regular'} className={`shrink-0 ${plus ? 'text-gold' : 'text-ember'}`} />
         <span className="flex-1">
-          <span className="block font-semibold">{isPlus(profile) ? 'dorcmeet Plus' : 'Get dorcmeet Plus'}</span>
-          <span className="text-sm text-mist">
-            {isPlus(profile)
+          <span className="block font-medium">{plus ? 'dorcmeet Plus' : 'Get dorcmeet Plus'}</span>
+          <span className="text-[13px] text-dusk-500">
+            {plus
               ? `Active until ${new Date(profile.plus_until!).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
               : 'See who wants to connect, unlimited Discover, filters & more'}
           </span>
         </span>
-        <span className="text-gold">→</span>
+        <ArrowRight className="shrink-0 text-ember" />
       </Link>
 
-      <Link to="/app/guide" className="mt-3 flex items-center gap-4 rounded-3xl border border-line bg-surface p-4 transition hover:bg-white/[0.04] lg:hidden">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-iris/15 text-iris"><Sparkles size={20} /></span>
+      <Link to="/app/guide" className={`${row} mt-2.5 hover:bg-cream/[0.04] lg:hidden`} style={{ animation: 'rise .5s .08s both' }}>
+        <Sparkle size={22} className="shrink-0 text-gold" />
         <span className="flex-1">
-          <span className="block font-semibold">Campus guide</span>
-          <span className="text-sm text-mist">Safe meet spots, Sabbath mode and staying subtle</span>
+          <span className="block font-medium">Campus guide</span>
+          <span className="text-[13px] text-dusk-500">Safe meet spots, Sabbath mode and staying subtle</span>
         </span>
-        <span className="text-mist">→</span>
+        <ArrowRight className="shrink-0 text-dusk-500" />
       </Link>
 
-      {/* tabs */}
-      <div className="glass mt-5 flex rounded-2xl p-1">
+      {/* segmented tabs: a pill with an ember underline springs between them */}
+      <div className="relative mt-4 flex rounded-[14px] p-[3px] shadow-[inset_0_0_0_1px_rgba(255,236,220,.12)]" style={{ animation: 'rise .5s .1s both' }}>
+        <motion.span
+          className="absolute bottom-[3px] left-[3px] top-[3px] w-[calc((100%-6px)/3)] rounded-md bg-cream/[0.08] shadow-[inset_0_-1.5px_0_#FF6B5B]"
+          initial={false}
+          animate={{ x: `${tabIdx * 100}%` }}
+          transition={{ type: 'spring', stiffness: 380, damping: 24 }}
+        />
         {TABS.map((t) => (
-          <button key={t} onClick={() => setTab(t)} className="relative flex-1 rounded-xl py-2.5 text-sm font-semibold">
-            {tab === t && <motion.span layoutId="me-tab" className="absolute inset-0 rounded-xl bg-white/10" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
-            <span className={`relative ${tab === t ? 'text-white' : 'text-mist'}`}>{t}</span>
+          <button key={t} onClick={() => setTab(t)} className={`relative h-[34px] flex-1 text-[13px] font-medium transition-colors duration-300 ${tab === t ? 'text-cream' : 'text-dusk-500'}`}>
+            {t}
           </button>
         ))}
       </div>
 
       <AnimatePresence mode="wait">
-        <motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }} className="mt-5">
+        <motion.div key={tab} initial={{ opacity: 0, y: 14, filter: 'blur(4px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3, ease: [0.2, 0.9, 0.2, 1] }} className="mt-3.5">
           {tab === 'Preview' && (
-            <div className="card p-5">
-              {profile.photos.length > 0 && (
-                <div className="scrollbar-none -mx-5 mb-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5">
+            <div className="rounded-card bg-surface p-[18px]">
+              {profile.photos.length > 0 ? (
+                <div className="scrollbar-none -mx-[18px] mb-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-[18px]">
                   {profile.photos.map((src) => (
-                    <img key={src} src={src} alt="" className="aspect-[3/4] w-[60%] shrink-0 snap-center rounded-3xl object-cover sm:w-[40%]" />
+                    <img key={src} src={src} alt="" className="aspect-[3/4] w-[60%] shrink-0 snap-center rounded-[14px] object-cover sm:w-[40%]" />
                   ))}
+                </div>
+              ) : (
+                <div className="mb-4 grid h-[220px] place-items-center overflow-hidden rounded-[14px] text-[120px] font-medium text-ember-100/90" style={{ background: toneFor(profile.id) }}>
+                  {(profile.first_name || profile.alias || '?')[0]}
                 </div>
               )}
               <ProfileDetails profile={profile} />
-              <p className="mt-6 text-center text-xs text-mist">This is how others see you.</p>
+              <p className="mt-3.5 text-center text-xs text-dusk-600">This is how others see you.</p>
             </div>
           )}
 
           {tab === 'Edit' && session && (
-            <div className="space-y-6 pb-24">
+            <div className="flex flex-col gap-3 pb-24">
               <Section title="Photos"><PhotoGrid uid={session.user.id} photos={d.photos} onChange={(photos) => set({ photos })} /></Section>
               <Section title="Basics"><BasicsFields d={d} set={set} /></Section>
               <Section title="Campus"><CampusFields d={d} set={set} /></Section>
               <Section title="Here for"><IntentFields d={d} set={set} /></Section>
               <Section title="Interests"><InterestFields d={d} set={set} /></Section>
               <Section title="About"><AboutFields d={d} set={set} /></Section>
-              <div className="fixed inset-x-0 bottom-[calc(var(--safe-bottom)+96px)] z-30 flex justify-center px-4 lg:bottom-6 lg:left-72">
-                <motion.button initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="btn-primary w-full max-w-md py-4 shadow-glow" onClick={save} disabled={busy}>
-                  <Save size={18} /> {busy ? 'Saving…' : 'Save changes'}
+              <div className="fixed inset-x-0 bottom-[calc(var(--safe-bottom)+96px)] z-30 flex justify-center px-4 lg:bottom-6 lg:left-[232px]">
+                <motion.button initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 380, damping: 26 }} className="btn-primary h-11 w-full max-w-md shadow-[0_0_30px_-8px_#FF6B5B]" onClick={save} disabled={busy}>
+                  <FloppyDisk size={18} /> {busy ? 'Saving…' : 'Save changes'}
                 </motion.button>
               </div>
             </div>
           )}
 
           {tab === 'Settings' && (
-            <div className="space-y-5">
-              <div className="card divide-y divide-line px-5">
+            <div className="flex flex-col gap-2.5">
+              <div className="divide-y divide-cream/[0.06] rounded-card bg-surface px-4">
                 <SettingRow title="Discreet mode" body="Tab shows “Study Planner”, previews and names hidden in chats, photos blurred in lists." checked={discreet} onChange={setDiscreet} />
                 <SettingRow title="Blur my photos" body="Others see a blur until you connect." checked={profile.blur_photos} onChange={(v) => toggle({ blur_photos: v })} />
-                {isPlus(profile) ? (
+                {plus ? (
                   <SettingRow title="Stealth mode" body="Only people you’ve said yes to can find you in Discover." checked={profile.stealth} onChange={(v) => toggle({ stealth: v })} />
                 ) : (
-                  <Link to="/app/plus" className="flex items-center gap-4 py-4">
+                  <Link to="/app/plus" className="flex items-center gap-3.5 py-3.5">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold">Stealth mode <span className="chip ml-1 border-gold/30 bg-gold/10 py-0.5 text-[11px] text-gold"><Crown size={11} /> Plus</span></p>
-                      <p className="mt-0.5 text-sm text-mist">Only people you’ve said yes to can find you in Discover.</p>
+                      <p className="flex items-center gap-1.5 font-medium">Stealth mode <span className="tag-outline gap-[3px] px-[7px] py-px text-[10px]"><CrownSimple size={11} /> Plus</span></p>
+                      <p className="mt-0.5 text-[13px] text-dusk-500">Only people you’ve said yes to can find you in Discover.</p>
                     </div>
-                    <span className="text-gold">→</span>
+                    <ArrowRight className="shrink-0 text-ember" />
                   </Link>
                 )}
                 <SettingRow title="Sabbath mode" body="Pause Discover from Friday sunset to Saturday sunset." checked={profile.sabbath_mode} onChange={(v) => toggle({ sabbath_mode: v })} />
               </div>
               <NotificationsCard />
-              <button onClick={() => setInstallOpen(true)} className="card flex w-full items-center gap-4 p-5 text-left hover:bg-white/[0.04]">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-iris/15 text-iris"><Smartphone size={20} /></span>
+              <button onClick={() => setInstallOpen(true)} className={`${row} hover:bg-cream/[0.04]`}>
+                <DeviceMobile size={22} className="shrink-0 text-ember" />
                 <span className="flex-1">
-                  <span className="block font-semibold">{standalone ? 'App installed' : 'Add to Home Screen'}</span>
-                  <span className="text-sm text-mist">{standalone ? 'You’re using the dorcmeet app.' : 'Use dorcmeet like an app — choose the real or a disguised icon.'}</span>
+                  <span className="block font-medium">{standalone ? 'App installed' : 'Add to Home Screen'}</span>
+                  <span className="text-[13px] text-dusk-500">{standalone ? 'You’re using the dorcmeet app.' : 'Use dorcmeet like an app — choose the real or a disguised icon.'}</span>
                 </span>
-                <span className="text-iris">→</span>
+                <ArrowRight className="shrink-0 text-ember" />
               </button>
               <InstallSheet open={installOpen} onClose={() => setInstallOpen(false)} />
-              <div className="card p-5">
-                <p className="font-semibold">Quick Hide</p>
-                <p className="mt-1 text-sm text-mist">
-                  Double-tap the dorcmeet logo, tap the eye icon, or press <kbd className="rounded bg-white/10 px-1.5 py-0.5 text-xs">Esc</kbd> to instantly switch to a plain study planner. To come back, press and hold the “Study Planner” title (or triple-tap it).
+              <div className="rounded-card bg-surface p-4">
+                <p className="font-medium">Quick Hide</p>
+                <p className="mt-1 text-[13px] text-dusk-500">
+                  Double-tap the dorcmeet logo, tap the eye icon, or press <kbd className="tag-neutral px-1.5 py-px font-sans">Esc</kbd> to instantly switch to a plain study planner. To come back, press and hold the “Study Planner” title (or triple-tap it).
                 </p>
               </div>
               {isAdmin && (
-                <Link to="/admin" className="card flex items-center gap-4 border-gold/30 p-5 hover:bg-white/[0.04]">
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-gold/15 text-gold"><ShieldCheck size={20} /></span>
+                <Link to="/admin" className={`${row} shadow-[inset_0_0_0_1px_#553A14] hover:bg-cream/[0.04]`}>
+                  <ShieldCheck size={22} className="shrink-0 text-gold" />
                   <span className="flex-1">
-                    <span className="block font-semibold">Admin dashboard</span>
-                    <span className="text-sm text-mist">Reports, users, hangouts and stats</span>
+                    <span className="block font-medium">Admin dashboard</span>
+                    <span className="text-[13px] text-dusk-500">Reports, users, hangouts and stats</span>
                   </span>
-                  <span className="text-gold">→</span>
+                  <ArrowRight className="shrink-0 text-gold" />
                 </Link>
               )}
-              <div className="card p-5 text-sm text-mist">
-                Signed in as <span className="text-white">{session?.user.email}</span>
+              <div className="rounded-card bg-surface p-4 text-[13px] text-dusk-500">
+                Signed in as <span className="text-cream">{session?.user.email}</span>
               </div>
-              <button className="btn-ghost w-full text-ember" onClick={signOut}>
-                <LogOut size={18} /> Sign out
+              <button className="btn-ghost h-11 w-full text-ember-300" onClick={signOut}>
+                <SignOut size={18} /> Sign out
               </button>
             </div>
           )}
@@ -209,8 +220,8 @@ export default function Me() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="card p-5">
-      <h2 className="h-display mb-4 text-2xl">{title}</h2>
+    <section className="rounded-card bg-surface p-[18px]">
+      <h2 className="mb-3 font-display text-[28px] font-normal leading-[1.02] tracking-[-0.01em]">{title}</h2>
       {children}
     </section>
   )
