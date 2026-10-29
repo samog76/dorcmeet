@@ -9,10 +9,11 @@ import { PhotoGrid } from '../components/PhotoGrid'
 import { SettingRow } from '../components/Switch'
 import { AboutFields, BasicsFields, CampusFields, IntentFields, InterestFields, type Draft } from '../components/ProfileForm'
 import { randomAlias } from '../lib/util'
+import { CAMPUS_HALLS } from '../lib/campus'
 
 const STEPS = [
   { title: 'The basics', sub: 'Just enough for people to say hi.' },
-  { title: 'Your campus', sub: 'Find people on your floor of the library — or across campus.' },
+  { title: 'Your campus', sub: 'Main campus or Iperu — find people on your floor of the library, or across campus.' },
   { title: 'What brings you here?', sub: 'Pick as many as you like. You can change this anytime.' },
   { title: 'Things you’re into', sub: 'Pick at least three.' },
   { title: 'Add a few photos', sub: 'Faces help. Blur them until you connect if you prefer.' },
@@ -35,6 +36,8 @@ export default function Onboarding() {
     faculty: profile?.faculty ?? null,
     department: profile?.department ?? null,
     hall: profile?.hall ?? null,
+    // accounts from before we asked: an Iperu hall means the Iperu campus
+    campus: profile?.campus ?? (profile?.hall && [...CAMPUS_HALLS.iperu.male, ...CAMPUS_HALLS.iperu.female].includes(profile.hall) ? 'iperu' : null),
     intents: profile?.intents?.length ? profile.intents : ['friends'],
     interested_in: profile?.interested_in ?? 'everyone',
     interests: profile?.interests ?? [],
@@ -47,7 +50,7 @@ export default function Onboarding() {
 
   const valid = [
     d.first_name.trim().length > 0 && !!d.gender && !!d.birth_year,
-    !!d.level && !!d.faculty,
+    !!d.campus && !!d.level && !!d.faculty,
     d.intents.length > 0,
     d.interests.length >= 3,
     true,

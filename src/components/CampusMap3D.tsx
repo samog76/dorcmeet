@@ -2,8 +2,8 @@ import maplibregl, { type ExpressionSpecification, type GeoJSONSource, type LngL
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { CAMPUS_CENTER } from '../lib/campus'
-import { KIND_STYLE, PLACES, campusGeoJSON } from '../lib/places'
+import { CAMPUSES, type CampusId } from '../lib/campus'
+import { KIND_STYLE, PLACES, campusGeoJSON, campusOf } from '../lib/places'
 import { Glyph } from './Glyph'
 
 export interface Pt { lat: number; lng: number }
@@ -35,6 +35,8 @@ interface Props {
   /** place ids whose label is replaced by a marker */
   hideLabelsFor?: string[]
   route?: { from: Pt; to: Pt } | null
+  /** which campus the overview frames (both are always drawn) */
+  campus?: CampusId
   /** Precision Find: keep these points framed, rotated to `bearing` */
   follow?: { points: Pt[]; bearing: number | null } | null
   intro?: boolean
@@ -46,9 +48,10 @@ interface Props {
   className?: string
 }
 
-const CENTER: [number, number] = [CAMPUS_CENTER[1], CAMPUS_CENTER[0]]
+const centerOf = (c: CampusId): [number, number] => [CAMPUSES[c].center[1], CAMPUSES[c].center[0]]
 const VIEW_3D = { zoom: 16.25, pitch: 58, bearing: -20 }
-const BOUNDS: [[number, number], [number, number]] = [[3.698, 6.872], [3.748, 6.912]]
+// both campuses and the road between them
+const BOUNDS: [[number, number], [number, number]] = [[3.668, 6.872], [3.748, 6.918]]
 const DETAIL_ZOOM = 16.6
 const lngLat = (p: Pt): [number, number] => [p.lng, p.lat]
 
@@ -140,13 +143,17 @@ function buildStyle(): StyleSpecification {
   }
 }
 
-// every place, so the opening view frames the whole campus whatever the screen size
-const CAMPUS_BOUNDS = PLACES.reduce((b, p) => b.extend([p.lng, p.lat]), new maplibregl.LngLatBounds([CENTER, CENTER]))
+// every place on a campus, so the overview frames it whatever the screen size
+const campusBounds = (c: CampusId) =>
+  PLACES.filter((p) => campusOf(p) === c).reduce((b, p) => b.extend([p.lng, p.lat]), new maplibregl.LngLatBounds([centerOf(c), centerOf(c)]))
 
-function overviewCamera(map: maplibregl.Map) {
-  const cam = map.cameraForBounds(CAMPUS_BOUNDS, { padding: { top: 130, bottom: 190, left: 0, right: 0 }, bearing: VIEW_3D.bearing })
-  // tilting shrinks the far (northern, hall) side, so the flat fit leaves room to zoom in
-  return { center: cam?.center ?? CENTER, zoom: Math.min(16.7, (cam?.zoom ?? VIEW_3D.zoom) + 0.45), pitch: VIEW_3D.pitch, bearing: VIEW_3D.bearing }
+function overviewCamera(map: maplibregl.Map, campus: CampusId) {
+  const cam = map.cameraForBounds(campusBounds(campus), { padding: { top: 130, bottom: 190, left: 0, right: 0 }, bearing: VIEW_3D.bearing })
+  // tilting shrinks the far (northern, hall) side, so the flat fit leaves room to zoom in;
+  // the small Iperu campus needs the opposite: a little more room around it
+  const zoom = cam?.zoom ?? VIEW_3D.zoom
+  const fit = campus === 'iperu' ? Math.min(17.1, zoom - 0.15) : Math.min(16.7, zoom + 0.45)
+  return { center: cam?.center ?? centerOf(campus), zoom: fit, pitch: VIEW_3D.pitch, bearing: VIEW_3D.bearing }
 }
 
 type Rect = { x: number; y: number; w: number; h: number }
@@ -164,7 +171,7 @@ function prefersReducedMotion() {
 }
 
 export const CampusMap3D = forwardRef<CampusMapHandle, Props>(function CampusMap3D(
-  { markers = [], hot = [], hideLabelsFor = [], route = null, follow = null, intro = false, onPlaceClick, onUserMove, insetBottom = 0, className = '' },
+  { markers = [], hot = [], hideLabelsFor = [], route = null, follow = null, intro = false, campus = 'main', onPlaceClick, onUserMove, insetBottom = 0, className = '' },
   ref,
 ) {
   const box = useRef<HTMLDivElement>(null)
@@ -226,6 +233,8 @@ export const CampusMap3D = forwardRef<CampusMapHandle, Props>(function CampusMap
 
   const cb = useRef({ onPlaceClick, onUserMove })
   cb.current = { onPlaceClick, onUserMove }
+  const campusRef = useRef(campus)
+  campusRef.current = campus
 
   // ---- create the map once ----
   useEffect(() => {
@@ -236,7 +245,7 @@ export const CampusMap3D = forwardRef<CampusMapHandle, Props>(function CampusMap
       map = new maplibregl.Map({
         container: box.current,
         style: buildStyle(),
-        center: CENTER,
+        center: centerOf(campus),
         ...(calm ? VIEW_3D : { zoom: 15, pitch: 0, bearing: 0 }),
         minZoom: 14.5,
         maxZoom: 19.5,
@@ -253,8 +262,8 @@ export const CampusMap3D = forwardRef<CampusMapHandle, Props>(function CampusMap
     // style.load, not load: sources and layers exist now, while 'load' waits for every tile and font
     map.once('style.load', () => {
       setReady(true)
-      if (intro && !prefersReducedMotion()) map.easeTo({ ...overviewCamera(map), duration: 2600, easing: (t) => 1 - Math.pow(1 - t, 3) })
-      else if (intro) map.jumpTo(overviewCamera(map))
+      if (intro && !prefersReducedMotion()) map.easeTo({ ...overviewCamera(map, campusRef.current), duration: 2600, easing: (t) => 1 - Math.pow(1 - t, 3) })
+      else if (intro) map.jumpTo(overviewCamera(map, campusRef.current))
     })
     map.on('moveend', () => declutter.current())
     map.on('zoom', () => setDetail(map.getZoom() >= DETAIL_ZOOM))
@@ -286,13 +295,22 @@ export const CampusMap3D = forwardRef<CampusMapHandle, Props>(function CampusMap
 
   useImperativeHandle(ref, () => ({
     flyTo: (pt, zoom = 17.6) => mapRef.current?.flyTo({ center: lngLat(pt), zoom, pitch: 60, duration: prefersReducedMotion() ? 0 : 1400, essential: true }),
-    overview: () => mapRef.current && mapRef.current.flyTo({ ...overviewCamera(mapRef.current), duration: prefersReducedMotion() ? 0 : 1400 }),
+    overview: () => mapRef.current && mapRef.current.flyTo({ ...overviewCamera(mapRef.current, campusRef.current), duration: prefersReducedMotion() ? 0 : 1400 }),
     set3D: (on) => mapRef.current?.easeTo({ pitch: on ? VIEW_3D.pitch : 0, bearing: on ? VIEW_3D.bearing : 0, duration: 900 }),
     recenter: () => {
       pausedUntil.current = 0
       lastFollow.current = 0
     },
   }))
+
+  // ---- switching campus flies across (the 5 km between them) ----
+  const shownCampus = useRef(campus)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!ready || !map || shownCampus.current === campus) return
+    shownCampus.current = campus
+    map.flyTo({ ...overviewCamera(map, campus), duration: prefersReducedMotion() ? 0 : 2200, curve: 1.6, essential: true })
+  }, [campus, ready])
 
   // ---- lit buildings ----
   useEffect(() => {

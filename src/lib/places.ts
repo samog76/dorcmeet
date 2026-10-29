@@ -1,4 +1,4 @@
-import { CAMPUS_CENTER } from './campus'
+import { CAMPUSES, type CampusId } from './campus'
 import { distance } from './geo'
 
 /**
@@ -7,7 +7,7 @@ import { distance } from './geo'
  * Sizes are approximate; heights are storeys × ~3.5 m.
  */
 export type PlaceKind = 'hall' | 'study' | 'food' | 'social' | 'admin' | 'worship' | 'sport' | 'park'
-type Shape = 'rect' | 'half-disc' | 'stadium'
+type Shape = 'rect' | 'half-disc' | 'stadium' | 'courtyard' | 'flat'
 
 export interface Place {
   id: string
@@ -25,11 +25,31 @@ export interface Place {
   shape?: Shape
   /** shown at every zoom; the rest appear as you zoom in */
   landmark?: boolean
+  /** which Babcock campus it is on (main unless said otherwise) */
+  campus?: CampusId
 }
 
 const hall = (id: string, name: string, lat: number, lng: number, rot = 0): Place => ({
   id, name: `${name} Hall`, short: name, kind: 'hall', emoji: '🏠', lat, lng, w: 44, d: 15, h: 13, rot,
 })
+
+/**
+ * Iperu campus (Law & Security Studies), on the Iperu–Ilishan road. Nothing there is mapped on
+ * OpenStreetMap, so positions and footprints are traced from satellite imagery; the buildings
+ * line up with the road (about 29° off east-west). Which hostel block is which hall is a best guess.
+ */
+const IPERU_ROT = -29
+const iperu = (p: Omit<Place, 'campus' | 'rot'> & { rot?: number }): Place => ({ rot: IPERU_ROT, ...p, campus: 'iperu' })
+const IPERU: Place[] = [
+  iperu({ id: 'iperu-law', name: 'School of Law & Security Studies', short: 'Law School', kind: 'study', emoji: '📚', lat: 6.90579, lng: 3.68464, w: 72, d: 24, h: 15, rot: IPERU_ROT + 90, landmark: true }),
+  iperu({ id: 'iperu-hall', name: 'Iperu Auditorium', short: 'Auditorium', kind: 'social', emoji: '🏛️', lat: 6.90646, lng: 3.68327, w: 38, d: 36, h: 11, landmark: true }),
+  iperu({ id: 'iperu-block', name: 'Lecture Block', short: 'Lecture Block', kind: 'study', emoji: '🎓', lat: 6.90525, lng: 3.68371, w: 110, d: 18, h: 7 }),
+  iperu({ id: 'iperu-field', name: 'Iperu Sports Field', short: 'Field', kind: 'sport', emoji: '🏟️', lat: 6.90598, lng: 3.68397, w: 110, d: 95, h: 0.3, shape: 'flat', landmark: true }),
+  iperu({ id: 'iperu-courts', name: 'Iperu Courts', short: 'Courts', kind: 'sport', emoji: '🏀', lat: 6.90659, lng: 3.68295, w: 36, d: 34, h: 0.4 }),
+  iperu({ id: 'iperu-gate', name: 'Iperu Campus Gate', short: 'Gate', kind: 'admin', emoji: '🏢', lat: 6.90702, lng: 3.68401, w: 14, d: 8, h: 5 }),
+  iperu({ id: 'gamaliel', name: 'Gamaliel Hall', short: 'Gamaliel', kind: 'hall', emoji: '🏠', lat: 6.90497, lng: 3.68313, w: 56, d: 46, h: 10, shape: 'courtyard', landmark: true }),
+  iperu({ id: 'justice-deborah', name: 'Justice Deborah Hall', short: 'Justice Deborah', kind: 'hall', emoji: '🏠', lat: 6.90473, lng: 3.68356, w: 56, d: 46, h: 10, shape: 'courtyard', landmark: true }),
+]
 
 export const PLACES: Place[] = [
   { id: 'library', name: 'Laz Otti Library', short: 'Library', kind: 'study', emoji: '📚', lat: 6.89216, lng: 3.72233, w: 52, d: 38, h: 20, landmark: true },
@@ -70,9 +90,11 @@ export const PLACES: Place[] = [
   hall('welch', 'Welch', 6.89175, 3.72144, -4),
   hall('white', 'White', 6.89377, 3.72633, 5),
   hall('winslow', 'Winslow', 6.89401, 3.72166, 0),
+  ...IPERU,
 ]
 
 export const placeById = new Map(PLACES.map((p) => [p.id, p]))
+export const campusOf = (p: Place): CampusId => p.campus ?? 'main'
 
 /** Colours on the midnight map: a muted body and a lit "hot" colour for places with friends or a target. */
 export const KIND_STYLE: Record<PlaceKind, { color: string; hot: string; label: string }> = {
@@ -113,15 +135,19 @@ function footprint(p: Place): Ring[] {
     return [ring]
   }
   if (p.shape === 'stadium') return [ellipse(p, p.w / 2, p.d / 2), ellipse(p, p.w / 2 - 12, p.d / 2 - 10).reverse()]
-  const hw = p.w / 2, hd = p.d / 2
-  const ring: Ring = [toLngLat(p, -hw, -hd), toLngLat(p, hw, -hd), toLngLat(p, hw, hd), toLngLat(p, -hw, hd)]
-  ring.push(ring[0])
-  return [ring]
+  const rect = (hw: number, hd: number): Ring => {
+    const ring: Ring = [toLngLat(p, -hw, -hd), toLngLat(p, hw, -hd), toLngLat(p, hw, hd), toLngLat(p, -hw, hd)]
+    ring.push(ring[0])
+    return ring
+  }
+  // a hostel built round an open courtyard: outer wall plus the hole in the middle
+  if (p.shape === 'courtyard') return [rect(p.w / 2, p.d / 2), rect(p.w / 2 - 12, p.d / 2 - 12).reverse()]
+  return [rect(p.w / 2, p.d / 2)]
 }
 
 /** GeoJSON for the extruded buildings, plus flat grounds (pitch, lawn) drawn underneath. */
 export function campusGeoJSON() {
-  const buildings = PLACES.map((p) => ({
+  const buildings = PLACES.filter((p) => p.shape !== 'flat').map((p) => ({
     type: 'Feature' as const,
     id: PLACES.indexOf(p),
     properties: { id: p.id, h: p.h, color: KIND_STYLE[p.kind].color, hot: KIND_STYLE[p.kind].hot },
@@ -130,6 +156,8 @@ export function campusGeoJSON() {
   const stadium = placeById.get('stadium')!
   const grounds = [
     { type: 'Feature' as const, properties: { color: '#163223' }, geometry: { type: 'Polygon' as const, coordinates: [ellipse(stadium, stadium.w / 2 - 12, stadium.d / 2 - 10)] } },
+    // flat places (the Iperu field) are drawn as ground, not buildings
+    ...PLACES.filter((p) => p.shape === 'flat').map((p) => ({ type: 'Feature' as const, properties: { color: '#163223' }, geometry: { type: 'Polygon' as const, coordinates: footprint(p) } })),
   ]
   return {
     buildings: { type: 'FeatureCollection' as const, features: buildings },
@@ -138,19 +166,28 @@ export function campusGeoJSON() {
 }
 
 // ---------- where am I? ----------
-export const CAMPUS_RADIUS_M = 1400
 const ROUGHLY_HERE_M = 35
 
+/** Which campus a point is on, or null when it is on neither. */
+export function campusAt(pt: { lat: number; lng: number }): CampusId | null {
+  for (const id of Object.keys(CAMPUSES) as CampusId[]) {
+    const c = CAMPUSES[id]
+    if (distance(pt, { lat: c.center[0], lng: c.center[1] }) <= c.radius) return id
+  }
+  return null
+}
+
 /**
- * Snap a GPS fix to the campus place it is at. Returns a place id, 'campus' when on campus but not
- * at a known building, or 'off' when away from campus. Only this id is ever shared.
+ * Snap a GPS fix to the campus place it is at. Returns a place id, 'campus' (or 'iperu') when on a
+ * campus but not at a known building, or 'off' when away from both. Only this id is ever shared.
  */
 export function placeFor(fix: { lat: number; lng: number; acc?: number }): string {
-  const centre = { lat: CAMPUS_CENTER[0], lng: CAMPUS_CENTER[1] }
-  if (distance(fix, centre) > CAMPUS_RADIUS_M) return 'off'
+  const campus = campusAt(fix)
+  if (!campus) return 'off'
   let best: Place | null = null
   let bestScore = Infinity
   for (const p of PLACES) {
+    if (campusOf(p) !== campus) continue
     const reach = Math.max(p.w, p.d) / 2 + ROUGHLY_HERE_M + Math.min(fix.acc ?? 0, 40)
     const d = distance(fix, p)
     if (d < reach && d / reach < bestScore) {
@@ -158,11 +195,12 @@ export function placeFor(fix: { lat: number; lng: number; acc?: number }): strin
       bestScore = d / reach
     }
   }
-  return best?.id ?? 'campus'
+  return best?.id ?? (campus === 'iperu' ? 'iperu' : 'campus')
 }
 
 export function placeLabel(id: string) {
   if (id === 'campus') return 'Around campus'
+  if (id === 'iperu') return 'Around Iperu campus'
   if (id === 'off') return 'Off campus'
   return placeById.get(id)?.name ?? 'On campus'
 }

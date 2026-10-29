@@ -1,4 +1,4 @@
-import { BookOpen, Buildings, GraduationCap, SealCheck } from '@phosphor-icons/react'
+import { BookOpen, Buildings, GraduationCap, MapPin, SealCheck } from '@phosphor-icons/react'
 import type { Profile } from '../lib/types'
 import { INTENTS } from '../lib/campus'
 import { age } from '../lib/util'
@@ -21,6 +21,7 @@ export function ProfileDetails({ profile, shared = [] }: { profile: Profile; sha
         {profile.level && <span className="tag-neutral"><GraduationCap size={13} /> {profile.level}L</span>}
         {profile.faculty && <span className="tag-neutral"><BookOpen size={13} /> {profile.department || profile.faculty}</span>}
         {profile.hall && <span className="tag-neutral"><Buildings size={13} /> {profile.hall}</span>}
+        {profile.campus === 'iperu' && <span className="tag-neutral"><MapPin size={13} /> Iperu campus</span>}
       </div>
 
       {profile.bio && <p className="mt-3.5 text-[15px] leading-[1.55] text-dusk-200" style={rise(0.3)}>{profile.bio}</p>}

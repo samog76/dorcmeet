@@ -1,13 +1,13 @@
-import { CheckCircle, Circle, DiceFive } from '@phosphor-icons/react'
+import { Buildings, CheckCircle, Circle, DiceFive, Scales } from '@phosphor-icons/react'
 import type { Gender, Intent, Profile, Prompt } from '../lib/types'
-import { ALL_HALLS, HALLS, INTENTS, INTERESTS, LEVELS, PROMPT_QUESTIONS, SCHOOLS } from '../lib/campus'
+import { CAMPUSES, INTENTS, INTERESTS, LEVELS, PROMPT_QUESTIONS, SCHOOLS, hallsFor, type CampusId } from '../lib/campus'
 import { randomAlias } from '../lib/util'
 import { motion } from 'framer-motion'
 import { Glyph } from './Glyph'
 
 export type Draft = Pick<
   Profile,
-  'first_name' | 'alias' | 'gender' | 'birth_year' | 'level' | 'faculty' | 'department' | 'hall' | 'intents' | 'interested_in' | 'interests' | 'bio' | 'prompts' | 'photos' | 'blur_photos'
+  'first_name' | 'alias' | 'gender' | 'birth_year' | 'level' | 'faculty' | 'department' | 'hall' | 'campus' | 'intents' | 'interested_in' | 'interests' | 'bio' | 'prompts' | 'photos' | 'blur_photos'
 >
 
 type SetDraft = (patch: Partial<Draft>) => void
@@ -52,10 +52,38 @@ export function BasicsFields({ d, set }: { d: Draft; set: SetDraft }) {
   )
 }
 
+const CAMPUS_ICON = { main: Buildings, iperu: Scales }
+
 export function CampusFields({ d, set }: { d: Draft; set: SetDraft }) {
-  const halls = d.gender ? [...HALLS[d.gender], 'Off-campus'] : ALL_HALLS
+  const halls = hallsFor(d.campus, d.gender)
+  const pickCampus = (c: CampusId) => set({ campus: c, hall: d.hall && hallsFor(c, d.gender).includes(d.hall) ? d.hall : null })
   return (
     <div className="flex flex-col gap-4">
+      <div>
+        <span className="label">Which campus are you on?</span>
+        <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Campus">
+          {(Object.keys(CAMPUSES) as CampusId[]).map((c) => {
+            const on = d.campus === c
+            const Icon = CAMPUS_ICON[c]
+            return (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => pickCampus(c)}
+                className={`flex items-center gap-2.5 rounded-[14px] bg-surface px-3 py-3 text-left transition-[box-shadow,color] duration-[250ms] active:scale-[.98] ${on ? 'shadow-[inset_0_0_0_1px_#FF6B5B]' : 'shadow-[inset_0_0_0_1px_rgba(255,236,220,.12)]'}`}
+              >
+                <Icon size={22} weight={on ? 'fill' : 'regular'} className={`shrink-0 ${on ? 'text-ember' : 'text-dusk-400'}`} />
+                <span className="min-w-0">
+                  <span className={`block font-medium ${on ? 'text-ember' : ''}`}>{CAMPUSES[c].name}</span>
+                  <span className="block truncate text-xs text-dusk-500">{CAMPUSES[c].town}{c === 'iperu' ? ' · Law' : ''}</span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
       <div>
         <span className="label">Level</span>
         <div className="flex flex-wrap gap-2">

@@ -3,6 +3,13 @@ import type { Intent } from './types'
 /** Campus centre (OpenStreetMap: Babcock University, Ilishan-Remo). */
 export const CAMPUS_CENTER: [number, number] = [6.8921, 3.7232]
 
+export type CampusId = 'main' | 'iperu'
+/** Babcock has two campuses: the main one at Ilishan-Remo and the Iperu-Remo campus (Law & Security Studies), about 5 km west. */
+export const CAMPUSES: Record<CampusId, { name: string; short: string; town: string; center: [number, number]; radius: number }> = {
+  main: { name: 'Main campus', short: 'Main', town: 'Ilishan-Remo', center: CAMPUS_CENTER, radius: 1400 },
+  iperu: { name: 'Iperu campus', short: 'Iperu', town: 'Iperu-Remo', center: [6.90585, 3.68365], radius: 450 },
+}
+
 export const INTENTS: { id: Intent; label: string; short: string; emoji: string; blurb: string }[] = [
   { id: 'friends', label: 'New friends', short: 'Friends', emoji: '🤝', blurb: 'Your people outside the hall' },
   { id: 'study', label: 'Study buddy', short: 'Study', emoji: '📚', blurb: 'Library dates, the academic kind' },
@@ -10,12 +17,25 @@ export const INTENTS: { id: Intent; label: string; short: string; emoji: string;
   { id: 'something_more', label: 'Quietly curious', short: 'Something more', emoji: '🤫', blurb: 'Something more — kept between you two' },
 ]
 
-/** Halls as listed on the university's Halls of Residence page. */
+/** Halls as listed on the university's Halls of Residence page, by campus. */
+export const CAMPUS_HALLS: Record<CampusId, { male: string[]; female: string[] }> = {
+  main: {
+    male: ['Gideon Troopers', 'Winslow', 'Bethel Splendor', 'Samuel Akande', 'Neal Wilson', 'Nelson Mandela', 'Welch'],
+    female: ['Felicia Adebisi Dada (FAD)', 'Queen Esther', 'Platinum', 'Ameyo Adadevoh', 'Havilah Gold', 'Crystal', 'White', 'Nyberg', 'Ogden'],
+  },
+  iperu: { male: ['Gamaliel'], female: ['Justice Deborah', 'Iperu Female'] },
+}
 export const HALLS = {
-  male: ['Gideon Troopers', 'Winslow', 'Bethel Splendor', 'Samuel Akande', 'Neal Wilson', 'Nelson Mandela', 'Welch', 'Gamaliel'],
-  female: ['Felicia Adebisi Dada (FAD)', 'Queen Esther', 'Platinum', 'Ameyo Adadevoh', 'Justice Deborah', 'Havilah Gold', 'Crystal', 'White', 'Nyberg', 'Ogden', 'Iperu Female'],
+  male: [...CAMPUS_HALLS.main.male, ...CAMPUS_HALLS.iperu.male],
+  female: [...CAMPUS_HALLS.main.female, ...CAMPUS_HALLS.iperu.female],
 }
 export const ALL_HALLS = [...HALLS.male, ...HALLS.female, 'Off-campus']
+
+/** The halls to offer, narrowed by campus and gender when we know them. */
+export function hallsFor(campus: CampusId | null | undefined, gender: 'male' | 'female' | null | undefined) {
+  const sets = campus ? [CAMPUS_HALLS[campus]] : [CAMPUS_HALLS.main, CAMPUS_HALLS.iperu]
+  return [...sets.flatMap((h) => (gender ? h[gender] : [...h.male, ...h.female])), 'Off-campus']
+}
 
 export const SCHOOLS = [
   'Computing & Engineering Sciences',

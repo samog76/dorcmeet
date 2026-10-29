@@ -15,6 +15,8 @@ export interface Profile {
   faculty: string | null
   department: string | null
   hall: string | null
+  /** main (Ilishan-Remo) or the Iperu-Remo campus; null for accounts made before we asked */
+  campus: 'main' | 'iperu' | null
   intents: Intent[]
   interests: string[]
   prompts: Prompt[]

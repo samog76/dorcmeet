@@ -3,9 +3,9 @@ import { Buildings, ChatCircle, Crosshair, CrosshairSimple, Cube, Handshake, Hou
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { KIND_STYLE, placeById, placeFor, placeLabel, type Place } from '../lib/places'
+import { KIND_STYLE, campusAt, campusOf, placeById, placeFor, placeLabel, type Place } from '../lib/places'
 import { friendSpots, onSharingChange, setSharingSpot, sharingSpot, type FriendSpot } from '../lib/presence'
-import { HANGOUT_CATEGORIES } from '../lib/campus'
+import { CAMPUSES, HANGOUT_CATEGORIES, type CampusId } from '../lib/campus'
 import { ago, displayName } from '../lib/util'
 import type { MatchWithPeer } from '../lib/types'
 import { useAuth } from '../context/AuthContext'
@@ -25,7 +25,7 @@ interface Hangout { id: string; title: string; category: string; spot: string; s
 const POLL_MS = 45_000
 
 export default function CampusMap() {
-  const { session } = useAuth()
+  const { session, profile } = useAuth()
   const me = session?.user.id ?? ''
   const { matches } = useInbox()
   const { discreet } = useDiscreet()
@@ -37,6 +37,8 @@ export default function CampusMap() {
   const [hangouts, setHangouts] = useState<Hangout[]>([])
   const [sharing, setSharing] = useState(sharingSpot)
   const [three, setThree] = useState(true)
+  // start on the student's own campus; both are always drawn
+  const [campus, setCampus] = useState<CampusId>(profile?.campus ?? 'main')
   const [locating, setLocating] = useState(false)
   const [place, setPlace] = useState<Place | null>(null)
   const [aboutOpen, setAboutOpen] = useState(false)
@@ -85,7 +87,10 @@ export default function CampusMap() {
   useEffect(() => {
     if (!locating || !fix || flewToMe.current) return
     flewToMe.current = true
-    map.current?.flyTo(fix, 17.8)
+    const here = campusAt(fix)
+    if (here && here !== campus) setCampus(here)
+    setTimeout(() => map.current?.flyTo(fix, 17.8), 60)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locating, fix])
   useEffect(() => {
     if (geoError && locating) {
@@ -147,6 +152,7 @@ export default function CampusMap() {
       list.push({ id: 'me', lat: fix.lat, lng: fix.lng, smooth: true, node: <MeDot /> })
     }
     return list
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [byPlace, hangoutsBySpot, fix, locating, sharing, discreet])
 
   const hot = useMemo(() => [...byPlace.keys(), ...(place ? [place.id] : [])], [byPlace, place])
@@ -154,7 +160,9 @@ export default function CampusMap() {
 
   function openPlace(p: Place) {
     setPlace(p)
-    map.current?.flyTo(p, 17.6)
+    // a place on the other campus switches the toggle too; the place fly-in wins over the campus overview
+    setCampus(campusOf(p))
+    setTimeout(() => map.current?.flyTo(p, 17.6), 60)
   }
 
   const toggleShare = async (on: boolean) => {
@@ -170,6 +178,7 @@ export default function CampusMap() {
         ref={map}
         className="absolute inset-0"
         intro
+        campus={campus}
         markers={markers}
         hot={hot}
         hideLabelsFor={labelled}
@@ -187,15 +196,30 @@ export default function CampusMap() {
           <p className="mt-0.5 text-[13px] text-dusk-500">
             {onCampus.length ? `${onCampus.length} ${onCampus.length === 1 ? 'connection' : 'connections'} on campus` : 'Babcock in 3D'}
           </p>
+          {/* main campus or Iperu: a pill springs between them and the map flies across */}
+          <div className="relative mt-2.5 inline-flex rounded-full bg-surface/80 p-[3px] shadow-[inset_0_0_0_1px_rgba(255,236,220,.12)] backdrop-blur-[10px]" role="radiogroup" aria-label="Campus">
+            {(Object.keys(CAMPUSES) as CampusId[]).map((c) => (
+              <button
+                key={c}
+                role="radio"
+                aria-checked={campus === c}
+                onClick={() => { setPlace(null); setCampus(c) }}
+                className={`relative h-[30px] rounded-full px-3 text-[12.5px] font-medium transition-colors duration-300 ${campus === c ? 'text-cocoa' : 'text-dusk-300'}`}
+              >
+                {campus === c && <motion.span layoutId="campus-pill" className="absolute inset-0 rounded-full bg-ember-grad" transition={{ type: 'spring', stiffness: 500, damping: 34 }} />}
+                <span className="relative">{CAMPUSES[c].short}{c === 'main' ? ' · Ilishan' : ''}</span>
+              </button>
+            ))}
+          </div>
         </div>
         <div className="pointer-events-auto flex flex-col gap-1.5">
           <MapButton label={three ? 'Flat view' : '3D view'} onClick={() => { setThree(!three); map.current?.set3D(!three) }}>
             {three ? <Square size={18} /> : <Cube size={18} />}
           </MapButton>
-          <MapButton label="Show me" active={locating} onClick={() => { flewToMe.current = false; setLocating(true); if (fix) map.current?.flyTo(fix, 17.8) }}>
+          <MapButton label="Show me" active={locating} onClick={() => { flewToMe.current = false; setLocating(true) }}>
             <CrosshairSimple size={18} />
           </MapButton>
-          <MapButton label="Whole campus" onClick={() => { setThree(true); map.current?.overview() }}>
+          <MapButton label={`Whole ${CAMPUSES[campus].name.toLowerCase()}`} onClick={() => { setThree(true); map.current?.overview() }}>
             <NavigationArrow size={18} />
           </MapButton>
         </div>
@@ -260,7 +284,9 @@ export default function CampusMap() {
 
 /** What sharing would show right now; a very rough fix just counts as "around campus". */
 function placeForSafe(fix: { lat: number; lng: number; acc: number }) {
-  return fix.acc > 150 ? 'campus' : placeFor(fix)
+  if (fix.acc <= 150) return placeFor(fix)
+  const c = campusAt(fix)
+  return c === 'iperu' ? 'iperu' : 'campus'
 }
 
 function MapButton({ children, label, onClick, active }: { children: React.ReactNode; label: string; onClick: () => void; active?: boolean }) {
