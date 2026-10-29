@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import type { Profile } from '../lib/types'
+import { disablePush } from '../lib/push'
 
 interface AuthState {
   session: Session | null
@@ -90,6 +91,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const signOut = useCallback(async () => {
+    // stop this device getting the account's notifications once signed out
+    await disablePush().catch(() => {})
     await supabase.auth.signOut()
     setProfile(null)
   }, [])

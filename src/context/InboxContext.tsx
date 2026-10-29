@@ -5,6 +5,7 @@ import { useAuth } from './AuthContext'
 import { useToast } from './ToastContext'
 import { useDiscreet } from './DiscreetContext'
 import { displayName } from '../lib/util'
+import { syncPush } from '../lib/push'
 
 type MessageListener = (m: Message) => void
 
@@ -128,6 +129,18 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const unreadTotal = useMemo(() => matches.reduce((n, m) => n + m.unread, 0), [matches])
+
+  // home-screen icon badge with the unread count, where supported
+  useEffect(() => {
+    const nav = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> }
+    if (unreadTotal > 0) nav.setAppBadge?.(unreadTotal).catch(() => {})
+    else nav.clearAppBadge?.().catch(() => {})
+  }, [unreadTotal])
+
+  // this device's notifications follow whoever is signed in on it
+  useEffect(() => {
+    if (me) syncPush()
+  }, [me])
 
   return (
     <Ctx.Provider value={{ matches, loading, unreadTotal, crushCount, refresh, onMessage, markRead, activeMatch, ownMatches }}>

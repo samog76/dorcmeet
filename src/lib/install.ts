@@ -67,6 +67,8 @@ export function setHomeIcon(icon: HomeIcon) {
   document.getElementById('dm-manifest')?.setAttribute('href', planner ? '/manifest-planner.json' : '/manifest.json')
   document.getElementById('dm-touch-icon')?.setAttribute('href', planner ? '/icons/planner-apple-touch-icon.png' : '/apple-touch-icon.png')
   document.getElementById('dm-app-title')?.setAttribute('content', planner ? 'Planner' : 'dorcmeet')
+  // notifications should match the icon (disguised ones read like notes)
+  import('./push').then((m) => m.syncPush())
 }
 
 const DISMISS_KEY = 'dm.install.dismissed'

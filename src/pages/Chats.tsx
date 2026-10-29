@@ -8,6 +8,7 @@ import { useDiscreet } from '../context/DiscreetContext'
 import { Avatar } from '../components/Avatar'
 import { Empty } from '../components/Empty'
 import { Spinner } from '../components/Spinner'
+import { PushNudge } from '../components/PushNudge'
 import { displayName, timeAgo } from '../lib/util'
 import type { MatchWithPeer } from '../lib/types'
 
@@ -38,6 +39,7 @@ export default function Chats() {
   return (
     <div className="mx-auto max-w-2xl px-4 pt-4 lg:pt-8">
       <h1 className="h-display text-4xl">Chats</h1>
+      {matches.length > 0 && <PushNudge />}
 
       {matches.length === 0 ? (
         <Empty

@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { BadgeCheck, Crown, LogOut, Save, ShieldCheck, Smartphone } from 'lucide-react'
 import { InstallSheet } from '../components/InstallSheet'
+import { NotificationsCard } from '../components/NotificationsCard'
 import { useInstallState } from '../hooks/useInstallState'
 import { isPlus } from '../lib/plus'
 import { Link } from 'react-router-dom'
@@ -157,6 +158,7 @@ export default function Me() {
                 )}
                 <SettingRow title="Sabbath mode" body="Pause Discover from Friday sunset to Saturday sunset." checked={profile.sabbath_mode} onChange={(v) => toggle({ sabbath_mode: v })} />
               </div>
+              <NotificationsCard />
               <button onClick={() => setInstallOpen(true)} className="card flex w-full items-center gap-4 p-5 text-left hover:bg-white/[0.04]">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-iris/15 text-iris"><Smartphone size={20} /></span>
                 <span className="flex-1">

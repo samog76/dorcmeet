@@ -1,6 +1,6 @@
 // dorcmeet service worker: fast repeat loads and an offline screen.
 // Only same-origin GETs are handled; Supabase (data, realtime, auth) always goes to the network.
-const VERSION = 'dm-v1'
+const VERSION = 'dm-v2'
 const SHELL = ['/index.html', '/offline.html', '/manifest.json', '/icons/icon-192.png', '/icon.svg']
 
 self.addEventListener('install', (event) => {
@@ -58,3 +58,47 @@ self.addEventListener('fetch', (event) => {
     }),
   )
 })
+
+// ---------- push notifications ----------
+const isIOS = /iPhone|iPad|iPod/.test(self.navigator.userAgent)
+
+self.addEventListener('push', (event) => {
+  let d = {}
+  try {
+    d = event.data ? event.data.json() : {}
+  } catch {
+    d = {}
+  }
+  const title = d.title || 'dorcmeet'
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
+      // dorcmeet is open and in front: the in-app toast already covers it (iOS always needs a visible notification)
+      if (!isIOS && wins.some((w) => w.focused && w.visibilityState === 'visible')) return
+      return self.registration.showNotification(title, {
+        body: d.body || 'You have a new message',
+        icon: d.icon || '/icons/icon-192.png',
+        badge: '/icons/badge-96.png',
+        tag: d.tag || 'dorcmeet',
+        renotify: true,
+        requireInteraction: !!d.call,
+        vibrate: d.call ? [200, 100, 200, 100, 200] : [80, 40, 80],
+        data: { url: d.url || '/app/chats' },
+      })
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = new URL((event.notification.data && event.notification.data.url) || '/app/chats', self.location.origin).href
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
+      const win = wins.find((w) => new URL(w.url).origin === self.location.origin)
+      if (win) return win.focus().then((w) => (w && 'navigate' in w ? w.navigate(url) : undefined))
+      return self.clients.openWindow(url)
+    }),
+  )
+})
+
+// the browser rotated this device's push subscription: tell the app to save the new one next time it opens
+self.addEventListener('pushsubscriptionchange', () => {})

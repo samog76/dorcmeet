@@ -1,0 +1,85 @@
+import { motion } from 'framer-motion'
+import { Bell, BellOff, Smartphone } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { disablePush, enablePush, pushState, showPreviews, syncPush, type PushState } from '../lib/push'
+import { useToast } from '../context/ToastContext'
+import { Switch } from './Switch'
+import { InstallSheet } from './InstallSheet'
+
+/** Message notification settings (Me → Settings). */
+export function NotificationsCard() {
+  const toast = useToast()
+  const [state, setState] = useState<PushState | null>(null)
+  const [previews, setPreviews] = useState(showPreviews)
+  const [busy, setBusy] = useState(false)
+  const [installOpen, setInstallOpen] = useState(false)
+
+  useEffect(() => {
+    pushState().then(setState)
+  }, [])
+
+  const toggle = async (on: boolean) => {
+    setBusy(true)
+    try {
+      if (on) {
+        const s = await enablePush()
+        setState(s)
+        if (s === 'on') toast('Notifications on — we’ll ping you when someone messages', 'success')
+        if (s === 'denied') toast('Notifications are blocked for dorcmeet in your browser settings', 'error')
+      } else {
+        await disablePush()
+        setState('off')
+      }
+    } catch {
+      toast('Couldn’t change notifications. Try again.', 'error')
+    }
+    setBusy(false)
+  }
+
+  if (!state) return null
+
+  return (
+    <div className="card p-5">
+      <div className="flex items-center gap-4">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-ember/15 text-ember">
+          {state === 'on' ? <Bell size={20} /> : <BellOff size={20} />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">Message notifications</p>
+          <p className="mt-0.5 text-sm text-mist">
+            {state === 'on' && 'On for this device.'}
+            {state === 'off' && 'Get notified about new messages and calls.'}
+            {state === 'denied' && 'Blocked — allow notifications for dorcmeet in your browser or phone settings.'}
+            {state === 'unsupported' && 'This browser can’t show notifications.'}
+            {state === 'needs-install' && 'On iPhone, add dorcmeet to your Home Screen first.'}
+          </p>
+        </div>
+        {(state === 'on' || state === 'off') && <Switch checked={state === 'on'} onChange={(v) => !busy && toggle(v)} label="Message notifications" />}
+      </div>
+
+      {state === 'needs-install' && (
+        <button className="btn-ghost mt-4 w-full" onClick={() => setInstallOpen(true)}>
+          <Smartphone size={16} /> Add to Home Screen
+        </button>
+      )}
+
+      {state === 'on' && (
+        <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="mt-4 flex items-center gap-4 border-t border-line pt-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">Show name & message</p>
+            <p className="mt-0.5 text-xs text-mist">Off: notifications just say “You have a new message”, so nothing shows on your lock screen.</p>
+          </div>
+          <Switch
+            checked={previews}
+            onChange={(v) => {
+              setPreviews(v)
+              syncPush(v)
+            }}
+            label="Show name and message in notifications"
+          />
+        </motion.div>
+      )}
+      <InstallSheet open={installOpen} onClose={() => setInstallOpen(false)} />
+    </div>
+  )
+}
