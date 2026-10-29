@@ -139,6 +139,25 @@ function buildStyle(): StyleSpecification {
   }
 }
 
+// every place, so the opening view frames the whole campus whatever the screen size
+const CAMPUS_BOUNDS = PLACES.reduce((b, p) => b.extend([p.lng, p.lat]), new maplibregl.LngLatBounds([CENTER, CENTER]))
+
+function overviewCamera(map: maplibregl.Map) {
+  const cam = map.cameraForBounds(CAMPUS_BOUNDS, { padding: { top: 130, bottom: 190, left: 0, right: 0 }, bearing: VIEW_3D.bearing })
+  // tilting shrinks the far (northern, hall) side, so the flat fit leaves room to zoom in
+  return { center: cam?.center ?? CENTER, zoom: Math.min(16.7, (cam?.zoom ?? VIEW_3D.zoom) + 0.45), pitch: VIEW_3D.pitch, bearing: VIEW_3D.bearing }
+}
+
+type Rect = { x: number; y: number; w: number; h: number }
+/** Places a label may slide to, nearest first: up/down a row at a time, then half a label sideways. */
+const NUDGES = (w: number, h: number): [number, number][] =>
+  [0, -1, 1, -2, 2, -3, 3, -4, 4]
+    .flatMap((r) => [0, -0.55, 0.55, -1.1, 1.1].map((c): [number, number] => [c * w, r * h]))
+    .sort((a, b) => Math.hypot(a[0] / 2, a[1]) - Math.hypot(b[0] / 2, b[1]))
+const overlapArea = (a: Rect, b: Rect) =>
+  Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
+const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+
 function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
@@ -156,6 +175,54 @@ export const CampusMap3D = forwardRef<CampusMapHandle, Props>(function CampusMap
   const [, rerender] = useState(0)
   const pausedUntil = useRef(0)
   const lastFollow = useRef(0)
+  /**
+   * Keep every place name readable: labels that would overlap one already placed slide up or down a
+   * step instead of being hidden. Pins (people, hangouts) are placed first and never move.
+   */
+  const declutter = useRef(() => {})
+  declutter.current = () => {
+    const map = mapRef.current
+    if (!map) return
+    const placed: Rect[] = []
+    const labels: { pin: { marker: maplibregl.Marker; el: HTMLDivElement }; el: HTMLElement; pt: maplibregl.Point; rank: number }[] = []
+    for (const [id, pin] of pins.current) {
+      const el = pin.el.firstElementChild as HTMLElement | null
+      if (!el) continue
+      if (!id.startsWith('place:')) {
+        const r = pin.el.getBoundingClientRect()
+        const c = map.getContainer().getBoundingClientRect()
+        placed.push({ x: r.left - c.left, y: r.top - c.top, w: r.width, h: r.height })
+        continue
+      }
+      if (el.classList.contains('opacity-0')) {
+        pin.marker.setOffset([0, 0])
+        continue
+      }
+      const place = id.slice(6)
+      const rank = hotRef.current.has(place) ? 0 : PLACES.find((p) => p.id === place)?.landmark ? 1 : 2
+      labels.push({ pin, el, pt: map.project(pin.marker.getLngLat()), rank })
+    }
+    labels.sort((a, b) => a.rank - b.rank || b.pt.y - a.pt.y)
+    for (const { pin, el, pt } of labels) {
+      const w = el.offsetWidth + 4
+      const h = el.offsetHeight + 2
+      const at = ([dx, dy]: [number, number]): Rect => ({ x: pt.x - w / 2 + dx, y: pt.y - h + dy, w, h })
+      const options = NUDGES(w, h)
+      // the nearest clear spot; if the area is packed, the one that covers the least
+      const spot =
+        options.find((o) => !placed.some((q) => overlaps(q, at(o)))) ??
+        options.reduce((best, o) => {
+          const cost = (c: [number, number]) => placed.reduce((n, q) => n + overlapArea(q, at(c)), 0)
+          return cost(o) < cost(best) ? o : best
+        })
+      placed.push(at(spot))
+      pin.marker.setOffset(spot)
+      leader(pin.el, spot)
+    }
+  }
+  const hotRef = useRef(new Set<string>())
+  hotRef.current = new Set(hot)
+
   const cb = useRef({ onPlaceClick, onUserMove })
   cb.current = { onPlaceClick, onUserMove }
 
@@ -185,8 +252,10 @@ export const CampusMap3D = forwardRef<CampusMapHandle, Props>(function CampusMap
     // style.load, not load: sources and layers exist now, while 'load' waits for every tile and font
     map.once('style.load', () => {
       setReady(true)
-      if (intro && !prefersReducedMotion()) map.easeTo({ ...VIEW_3D, duration: 2600, easing: (t) => 1 - Math.pow(1 - t, 3) })
+      if (intro && !prefersReducedMotion()) map.easeTo({ ...overviewCamera(map), duration: 2600, easing: (t) => 1 - Math.pow(1 - t, 3) })
+      else if (intro) map.jumpTo(overviewCamera(map))
     })
+    map.on('moveend', () => declutter.current())
     map.on('zoom', () => setDetail(map.getZoom() >= DETAIL_ZOOM))
     map.on('click', 'buildings', (e) => {
       const id = e.features?.[0]?.properties?.id
@@ -216,7 +285,7 @@ export const CampusMap3D = forwardRef<CampusMapHandle, Props>(function CampusMap
 
   useImperativeHandle(ref, () => ({
     flyTo: (pt, zoom = 17.6) => mapRef.current?.flyTo({ center: lngLat(pt), zoom, pitch: 60, duration: prefersReducedMotion() ? 0 : 1400, essential: true }),
-    overview: () => mapRef.current?.flyTo({ center: CENTER, ...VIEW_3D, duration: prefersReducedMotion() ? 0 : 1400 }),
+    overview: () => mapRef.current && mapRef.current.flyTo({ ...overviewCamera(mapRef.current), duration: prefersReducedMotion() ? 0 : 1400 }),
     set3D: (on) => mapRef.current?.easeTo({ pitch: on ? VIEW_3D.pitch : 0, bearing: on ? VIEW_3D.bearing : 0, duration: 900 }),
     recenter: () => {
       pausedUntil.current = 0
@@ -271,17 +340,26 @@ export const CampusMap3D = forwardRef<CampusMapHandle, Props>(function CampusMap
       lat: p.lat,
       lng: p.lng,
       anchor: 'bottom' as const,
-      node: (
-        <button
-          onClick={() => cb.current.onPlaceClick?.(p.id)}
-          className={`flex -translate-y-1 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold shadow-card backdrop-blur transition-opacity duration-300 ${
-            lit.has(p.id) ? 'border-white/30 bg-night/90 text-white' : 'border-white/10 bg-night/70 text-white/75'
-          } ${p.landmark || lit.has(p.id) || detail ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
-        >
-          <span>{p.emoji}</span>
-          {p.short}
-        </button>
-      ),
+      node:
+        p.kind === 'hall' && !lit.has(p.id) ? (
+          // every hall is always named, in a compact tag so the dense hall area stays readable
+          <button
+            onClick={() => cb.current.onPlaceClick?.(p.id)}
+            className="-translate-y-0.5 whitespace-nowrap rounded-md border border-iris/25 bg-night/75 px-1.5 py-px text-[10px] font-semibold leading-4 text-[#CFC8FF] shadow-card backdrop-blur"
+          >
+            {p.short}
+          </button>
+        ) : (
+          <button
+            onClick={() => cb.current.onPlaceClick?.(p.id)}
+            className={`flex -translate-y-1 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold shadow-card backdrop-blur transition-opacity duration-300 ${
+              lit.has(p.id) ? 'border-white/30 bg-night/90 text-white' : 'border-white/10 bg-night/70 text-white/75'
+            } ${p.landmark || lit.has(p.id) || detail ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+          >
+            <span>{p.emoji}</span>
+            {p.short}
+          </button>
+        ),
     }))
   }, [hideLabelsFor, hot, detail])
 
@@ -316,6 +394,9 @@ export const CampusMap3D = forwardRef<CampusMapHandle, Props>(function CampusMap
       }
     }
     if (created) rerender((n) => n + 1)
+    // measure once the portals have rendered their labels
+    const raf = requestAnimationFrame(() => requestAnimationFrame(() => declutter.current()))
+    return () => cancelAnimationFrame(raf)
   }, [ready, all])
 
   if (failed) {
@@ -338,6 +419,23 @@ export const CampusMap3D = forwardRef<CampusMapHandle, Props>(function CampusMap
     </div>
   )
 })
+
+/** A hairline from a nudged label back to its building, so it still reads as that building's name. */
+function leader(el: HTMLDivElement, [dx, dy]: [number, number]) {
+  let line = el.querySelector<HTMLElement>(':scope > i.dm-leader')
+  if (!dx && !dy) {
+    line?.remove()
+    return
+  }
+  if (!line) {
+    line = document.createElement('i')
+    line.className = 'dm-leader'
+    el.appendChild(line)
+  }
+  // the building's point sits at (-dx, -dy) from the label's bottom centre
+  line.style.height = `${Math.hypot(dx, dy)}px`
+  line.style.transform = `rotate(${Math.atan2(dx, -dy)}rad)`
+}
 
 /** Ease a marker to its new position over ~0.7 s so live GPS updates look like walking, not teleporting. */
 function glide(pin: { marker: maplibregl.Marker; tween?: number }, to: [number, number]) {
