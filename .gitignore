@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# ad and flyer renders (large media, delivered separately)
+brag-output/
