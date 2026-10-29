@@ -43,8 +43,11 @@ body {
 .scrollbar-none { scrollbar-width: none; }
 .scrollbar-none::-webkit-scrollbar { display: none; }
 
-.leaflet-container { background: #12101C; font-family: Manrope, sans-serif; }
-.leaflet-tile-pane { filter: invert(1) hue-rotate(200deg) brightness(.8) saturate(.6); }
+.dm-map { background: #0B0A12; }
+.dm-map .maplibregl-ctrl-attrib { background: rgba(18,16,28,.75) !important; color: #8D87A8; font-size: 10px; }
+.dm-map .maplibregl-ctrl-attrib a { color: #A9A3C2; }
+.dm-map .maplibregl-ctrl-attrib-button { filter: invert(1) opacity(.6); }
+.dm-map .maplibregl-ctrl-bottom-right, .dm-map .maplibregl-ctrl-bottom-left { bottom: var(--map-inset, 0px); transition: bottom .3s; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }

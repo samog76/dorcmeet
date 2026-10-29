@@ -20,6 +20,7 @@ const Chat = lazy(() => import('./pages/Chat'))
 const Find = lazy(() => import('./pages/Find'))
 const Hangouts = lazy(() => import('./pages/Hangouts'))
 const Guide = lazy(() => import('./pages/Guide'))
+const CampusMap = lazy(() => import('./pages/CampusMap'))
 const Me = lazy(() => import('./pages/Me'))
 const Plus = lazy(() => import('./pages/Plus'))
 const Likes = lazy(() => import('./pages/Likes'))
@@ -123,6 +124,7 @@ export default function App() {
                       <Route path="find/:matchId" element={<Find />} />
                       <Route path="hangouts" element={<Hangouts />} />
                       <Route path="guide" element={<Guide />} />
+                      <Route path="map" element={<CampusMap />} />
                       <Route path="me" element={<Me />} />
                       <Route path="plus" element={<Plus />} />
                       <Route path="likes" element={<Likes />} />

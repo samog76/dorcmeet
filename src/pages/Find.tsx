@@ -1,18 +1,22 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, Compass, Map as MapIcon, Navigation, Radar, ShieldCheck, Zap } from 'lucide-react'
+import { ArrowLeft, Compass, LocateFixed, Map as MapIcon, Navigation, Radar, ShieldCheck, Zap } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { acquireMatchChannel, type MatchChannel } from '../lib/channels'
 import { SPOTS } from '../lib/campus'
 import { bearing, compassWord, distance, formatDistance } from '../lib/geo'
+import { nearestPlace, placeById, placeLabel } from '../lib/places'
+import { friendSpots, type FriendSpot } from '../lib/presence'
+import { ago } from '../lib/util'
 import { displayName } from '../lib/util'
+import type { CampusMapHandle, MapMarker } from '../components/CampusMap3D'
 import { useAuth } from '../context/AuthContext'
 import { useInbox } from '../context/InboxContext'
 import { useGeo, useHeading } from '../hooks/useGeo'
 import { Avatar } from '../components/Avatar'
 import { Spinner } from '../components/Spinner'
 
-const FindMap = lazy(() => import('../components/FindMap'))
+const CampusMap3D = lazy(() => import('../components/CampusMap3D').then((m) => ({ default: m.CampusMap3D })))
 
 interface PeerFix { lat: number; lng: number; acc: number; at: number }
 
@@ -46,6 +50,15 @@ export default function Find() {
   const chan = useRef<MatchChannel | null>(null)
   const lastSent = useRef(0)
   const lastZone = useRef<string>('')
+  const mapRef = useRef<CampusMapHandle>(null)
+  const [mapPaused, setMapPaused] = useState(false)
+  const [peerSpot, setPeerSpot] = useState<FriendSpot | null>(null)
+
+  // their last shared campus spot helps before (or instead of) live location
+  useEffect(() => {
+    if (!me || !peer) return
+    friendSpots(me).then((all) => setPeerSpot(all.find((x) => x.userId === peer.id) ?? null))
+  }, [me, peer])
 
   useEffect(() => {
     if (!me || !matchId) return
@@ -97,6 +110,9 @@ export default function Find() {
   const b = fix && target ? bearing(fix, target) : null
   const z = zone(peerFix ? d : null)
   const rel = b !== null ? (heading !== null ? b - heading : b) : 0
+  const near = peerFix ? nearestPlace(peerFix) : null
+  const nearLabel = near && near.distance < 70 ? `Near ${near.place.name}` : null
+  const lastSpot = peerSpot && peerSpot.placeId !== 'off' ? `Last shared: ${placeLabel(peerSpot.placeId)} · ${ago(peerSpot.at)}` : null
 
   // haptic nudge when the zone changes
   useEffect(() => {
@@ -112,6 +128,28 @@ export default function Find() {
     const a = ((b - (heading ?? 0)) * Math.PI) / 180
     return { x: 50 + Math.sin(a) * r, y: 50 - Math.cos(a) * r }
   }, [d, b, heading])
+
+  const mapMarkers: MapMarker[] = []
+  if (fix && heading !== null) {
+    // the beam turns with the map (it points where you're facing); the dot and its tag stay upright
+    mapMarkers.push({ id: 'me-beam', lat: fix.lat, lng: fix.lng, smooth: true, rotation: heading, node: <span className="block h-20 w-20 rounded-full" style={{ background: 'conic-gradient(from -25deg, rgba(255,107,91,.45), transparent 50deg)' }} /> })
+  }
+  if (fix) mapMarkers.push({ id: 'me', lat: fix.lat, lng: fix.lng, smooth: true, node: <YouDot /> })
+  if (peerFix && peer) {
+    mapMarkers.push({
+      id: 'peer', lat: peerFix.lat, lng: peerFix.lng, smooth: true,
+      node: (
+        <span className="relative block">
+          <motion.span className="absolute -inset-2 rounded-full" style={{ background: z.color }} animate={{ opacity: [0.5, 0], scale: [1, 1.8] }} transition={{ duration: 1.2, repeat: Infinity }} />
+          <Avatar profile={peer} size={40} ring />
+        </span>
+      ),
+    })
+  }
+  if (spot && !peerFix) {
+    mapMarkers.push({ id: 'spot', lat: spot.lat, lng: spot.lng, anchor: 'bottom', node: <span className="grid h-10 w-10 place-items-center rounded-full border border-gold/50 bg-night/90 text-xl shadow-glow">{spot.emoji}</span> })
+  }
+  const mapHot = [near && near.distance < 70 ? near.place.id : null, spot?.id ?? null, !peerFix && peerSpot && placeById.has(peerSpot.placeId) ? peerSpot.placeId : null].filter(Boolean) as string[]
 
   if (!match || !peer) {
     return loading ? <Spinner /> : <div className="p-10 text-center text-mist">Not available. <Link to="/app/chats" className="text-gold">Back</Link></div>
@@ -167,6 +205,7 @@ export default function Find() {
               Share your live location with <span className="text-white">{name}</span> only while this screen is open. Close it and sharing stops instantly.
             </p>
             {spot && <p className="chip mt-4 border-gold/30 bg-gold/10 text-gold">Meeting at {spot.emoji} {spot.name}</p>}
+            {!spot && lastSpot && <p className="chip mt-4 border-iris/30 bg-iris/10 text-iris">{lastSpot}</p>}
             <button
               className="btn-primary mt-8 w-full py-4 text-base"
               onClick={() => {
@@ -180,8 +219,38 @@ export default function Find() {
           </motion.div>
         ) : view === 'map' ? (
           <Suspense fallback={<Spinner />}>
-            <div className="absolute inset-0">
-              <FindMap me={fix} peer={peerFix} spotId={spot?.id} peerName={name} />
+            <CampusMap3D
+              ref={mapRef}
+              className="absolute inset-0"
+              markers={mapMarkers}
+              hot={mapHot}
+              hideLabelsFor={spot && !peerFix ? [spot.id] : []}
+              route={fix && target ? { from: fix, to: target } : null}
+              // compass on: the map turns with your phone. Otherwise they're always straight ahead.
+              follow={fix ? { points: target ? [fix, target] : [fix], bearing: heading ?? b } : null}
+              onUserMove={() => setMapPaused(true)}
+              insetBottom={96}
+            />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-2">
+              <div className="glass pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-3xl bg-night/85 p-3 pl-4 shadow-card">
+                <div className="min-w-0 flex-1">
+                  <p className="h-display text-3xl leading-none tabular-nums">{d !== null ? formatDistance(d) : '—'}</p>
+                  <p className="mt-1 truncate text-xs text-mist">
+                    {peerFix ? nearLabel ?? z.label : spot ? `Head to ${spot.name}` : lastSpot ?? `Waiting for ${name}…`}
+                  </p>
+                </div>
+                {mapPaused && (
+                  <button
+                    className="btn-ghost shrink-0 px-3 py-2 text-sm"
+                    onClick={() => {
+                      setMapPaused(false)
+                      mapRef.current?.recenter()
+                    }}
+                  >
+                    <LocateFixed size={16} /> Follow
+                  </button>
+                )}
+              </div>
             </div>
           </Suspense>
         ) : (
@@ -235,7 +304,9 @@ export default function Find() {
                   {heading !== null ? 'Follow the arrow' : `Towards the ${compassWord(b)}`}
                 </p>
               )}
+              {nearLabel && <p className="chip mx-auto mt-3 border-iris/30 bg-iris/10 text-iris">📍 {nearLabel}</p>}
               {!peerFix && <p className="mt-3 text-sm text-mist">{peerLive ? `${name} is here — waiting for their GPS…` : `Ask ${name} to open Find too.`}</p>}
+              {!peerFix && !spot && lastSpot && <p className="mt-1 text-xs text-iris">{lastSpot}</p>}
               {error && <p className="mt-3 text-sm text-ember">{error}</p>}
               {fix && fix.acc > 30 && <p className="mt-3 text-xs text-gold">GPS accuracy ±{Math.round(fix.acc)} m — open sky helps.</p>}
             </div>
@@ -257,5 +328,16 @@ export default function Find() {
         </div>
       )}
     </div>
+  )
+}
+
+/** You on the 3D map: a pulsing dot with a small tag. */
+function YouDot() {
+  return (
+    <span className="relative grid h-6 w-6 place-items-center">
+      <motion.span className="absolute inset-0 rounded-full bg-ember" animate={{ scale: [1, 2.4], opacity: [0.5, 0] }} transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut' }} />
+      <span className="relative h-5 w-5 rounded-full border-[3px] border-white bg-ember shadow-glow" />
+      <span className="absolute top-full mt-1 rounded-full bg-night/90 px-1.5 text-[10px] font-bold text-white">You</span>
+    </span>
   )
 }

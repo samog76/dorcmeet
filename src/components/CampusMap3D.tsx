@@ -1,0 +1,355 @@
+import maplibregl, { type ExpressionSpecification, type GeoJSONSource, type LngLatLike, type StyleSpecification } from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { CAMPUS_CENTER } from '../lib/campus'
+import { KIND_STYLE, PLACES, campusGeoJSON } from '../lib/places'
+
+export interface Pt { lat: number; lng: number }
+
+export interface MapMarker {
+  id: string
+  lat: number
+  lng: number
+  node: ReactNode
+  anchor?: 'center' | 'bottom'
+  /** glide between positions instead of jumping (live GPS) */
+  smooth?: boolean
+  /** compass degrees; the marker then turns with the map, like a heading beam */
+  rotation?: number
+}
+
+export interface CampusMapHandle {
+  flyTo: (pt: Pt, zoom?: number) => void
+  overview: () => void
+  set3D: (on: boolean) => void
+  /** resume camera follow after the user panned away */
+  recenter: () => void
+}
+
+interface Props {
+  markers?: MapMarker[]
+  /** place ids to light up */
+  hot?: string[]
+  /** place ids whose label is replaced by a marker */
+  hideLabelsFor?: string[]
+  route?: { from: Pt; to: Pt } | null
+  /** Precision Find: keep these points framed, rotated to `bearing` */
+  follow?: { points: Pt[]; bearing: number | null } | null
+  intro?: boolean
+  onPlaceClick?: (id: string) => void
+  /** the user dragged or rotated the map themselves (camera follow pauses) */
+  onUserMove?: () => void
+  /** px of UI covering the bottom of the map; keeps the map credits visible above it */
+  insetBottom?: number
+  className?: string
+}
+
+const CENTER: [number, number] = [CAMPUS_CENTER[1], CAMPUS_CENTER[0]]
+const VIEW_3D = { zoom: 16.25, pitch: 58, bearing: -20 }
+const BOUNDS: [[number, number], [number, number]] = [[3.698, 6.872], [3.748, 6.912]]
+const DETAIL_ZOOM = 16.6
+const lngLat = (p: Pt): [number, number] => [p.lng, p.lat]
+
+const roadWidth = (min: number, max: number): ExpressionSpecification => ['interpolate', ['exponential', 1.6], ['zoom'], 14, min, 19, max]
+
+function buildStyle(): StyleSpecification {
+  const campus = campusGeoJSON()
+  const points = {
+    type: 'FeatureCollection' as const,
+    features: PLACES.map((p, i) => ({
+      type: 'Feature' as const,
+      id: i,
+      properties: { id: p.id, hot: KIND_STYLE[p.kind].hot, r: Math.max(p.w, p.d) },
+      geometry: { type: 'Point' as const, coordinates: lngLat(p) },
+    })),
+  }
+  return {
+    version: 8,
+    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sources: {
+      omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
+      buildings: { type: 'geojson', data: campus.buildings },
+      grounds: { type: 'geojson', data: campus.grounds },
+      halos: { type: 'geojson', data: points },
+      route: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+    },
+    // fade the horizon into the app's midnight instead of a hard map edge
+    sky: {
+      'sky-color': '#0B0A12',
+      'horizon-color': '#1B1530',
+      'fog-color': '#0B0A12',
+      'fog-ground-blend': 0.55,
+      'horizon-fog-blend': 0.6,
+      'sky-horizon-blend': 0.7,
+      'atmosphere-blend': 0,
+    },
+    light: { anchor: 'map', position: [1.4, 205, 38], color: '#ffffff', intensity: 0.42 },
+    layers: [
+      { id: 'bg', type: 'background', paint: { 'background-color': '#0B0A12' } },
+      { id: 'landuse', type: 'fill', source: 'omt', 'source-layer': 'landuse', paint: { 'fill-color': ['match', ['get', 'class'], ['university', 'school', 'college'], '#13112A', '#0E0D17'], 'fill-opacity': 0.9 } },
+      { id: 'landcover', type: 'fill', source: 'omt', 'source-layer': 'landcover', paint: { 'fill-color': '#0F1813', 'fill-opacity': 0.7 } },
+      { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'park', paint: { 'fill-color': '#0F1A14', 'fill-opacity': 0.8 } },
+      { id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': '#0C1628' } },
+      {
+        id: 'paths', type: 'line', source: 'omt', 'source-layer': 'transportation',
+        filter: ['match', ['get', 'class'], ['path', 'track'], true, false],
+        paint: { 'line-color': '#3B3462', 'line-width': roadWidth(0.8, 3), 'line-dasharray': [1.5, 1.2] },
+      },
+      {
+        id: 'roads-minor', type: 'line', source: 'omt', 'source-layer': 'transportation',
+        filter: ['match', ['get', 'class'], ['minor', 'service', 'tertiary', 'secondary'], true, false],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#292340', 'line-width': roadWidth(1.5, 12) },
+      },
+      {
+        id: 'roads-major', type: 'line', source: 'omt', 'source-layer': 'transportation',
+        filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], true, false],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#3A3157', 'line-width': roadWidth(3, 22) },
+      },
+      { id: 'grounds', type: 'fill', source: 'grounds', paint: { 'fill-color': ['get', 'color'] } },
+      {
+        id: 'halos', type: 'circle', source: 'halos',
+        paint: {
+          'circle-color': ['get', 'hot'],
+          'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 15, ['*', ['get', 'r'], 0.45], 19, ['*', ['get', 'r'], 6]],
+          'circle-blur': 1,
+          'circle-opacity': ['case', ['boolean', ['feature-state', 'hot'], false], 0.5, 0],
+          'circle-pitch-alignment': 'map',
+        },
+      },
+      { id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#FFB547', 'line-width': 14, 'line-blur': 10, 'line-opacity': 0.35 } },
+      { id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#FFB547', 'line-width': 3.5, 'line-dasharray': [0.4, 1.6] } },
+      {
+        id: 'road-names', type: 'symbol', source: 'omt', 'source-layer': 'transportation_name', minzoom: 15.5,
+        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 11 },
+        paint: { 'text-color': '#6F6990', 'text-halo-color': '#0B0A12', 'text-halo-width': 1.4 },
+      },
+      {
+        id: 'buildings', type: 'fill-extrusion', source: 'buildings',
+        paint: {
+          'fill-extrusion-color': ['case', ['boolean', ['feature-state', 'hot'], false], ['get', 'hot'], ['get', 'color']],
+          'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.5, ['get', 'h']],
+          'fill-extrusion-opacity': 0.94,
+          'fill-extrusion-vertical-gradient': true,
+        },
+      },
+    ],
+  }
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+export const CampusMap3D = forwardRef<CampusMapHandle, Props>(function CampusMap3D(
+  { markers = [], hot = [], hideLabelsFor = [], route = null, follow = null, intro = false, onPlaceClick, onUserMove, insetBottom = 0, className = '' },
+  ref,
+) {
+  const box = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<maplibregl.Map | null>(null)
+  const [ready, setReady] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [detail, setDetail] = useState(false)
+  const pins = useRef(new Map<string, { marker: maplibregl.Marker; el: HTMLDivElement; tween?: number }>())
+  const [, rerender] = useState(0)
+  const pausedUntil = useRef(0)
+  const lastFollow = useRef(0)
+  const cb = useRef({ onPlaceClick, onUserMove })
+  cb.current = { onPlaceClick, onUserMove }
+
+  // ---- create the map once ----
+  useEffect(() => {
+    if (!box.current) return
+    let map: maplibregl.Map
+    try {
+      const calm = !intro || prefersReducedMotion()
+      map = new maplibregl.Map({
+        container: box.current,
+        style: buildStyle(),
+        center: CENTER,
+        ...(calm ? VIEW_3D : { zoom: 15, pitch: 0, bearing: 0 }),
+        minZoom: 14.5,
+        maxZoom: 19.5,
+        maxPitch: 72,
+        maxBounds: BOUNDS,
+        attributionControl: { compact: true },
+        antialias: true,
+      })
+    } catch {
+      setFailed(true)
+      return
+    }
+    mapRef.current = map
+    // style.load, not load: sources and layers exist now, while 'load' waits for every tile and font
+    map.once('style.load', () => {
+      setReady(true)
+      if (intro && !prefersReducedMotion()) map.easeTo({ ...VIEW_3D, duration: 2600, easing: (t) => 1 - Math.pow(1 - t, 3) })
+    })
+    map.on('zoom', () => setDetail(map.getZoom() >= DETAIL_ZOOM))
+    map.on('click', 'buildings', (e) => {
+      const id = e.features?.[0]?.properties?.id
+      if (id) cb.current.onPlaceClick?.(id)
+    })
+    map.on('mouseenter', 'buildings', () => (map.getCanvas().style.cursor = 'pointer'))
+    map.on('mouseleave', 'buildings', () => (map.getCanvas().style.cursor = ''))
+    // only gestures carry an originalEvent; our own camera moves don't pause follow mode
+    const userMoved = (e: { originalEvent?: unknown }) => {
+      if (!e.originalEvent) return
+      pausedUntil.current = Date.now() + 12000
+      cb.current.onUserMove?.()
+    }
+    map.on('dragstart', userMoved)
+    map.on('rotatestart', userMoved)
+    map.on('pitchstart', userMoved)
+    map.on('zoomstart', userMoved)
+    const pinMap = pins.current
+    return () => {
+      pinMap.forEach((p) => p.marker.remove())
+      pinMap.clear()
+      map.remove()
+      mapRef.current = null
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useImperativeHandle(ref, () => ({
+    flyTo: (pt, zoom = 17.6) => mapRef.current?.flyTo({ center: lngLat(pt), zoom, pitch: 60, duration: prefersReducedMotion() ? 0 : 1400, essential: true }),
+    overview: () => mapRef.current?.flyTo({ center: CENTER, ...VIEW_3D, duration: prefersReducedMotion() ? 0 : 1400 }),
+    set3D: (on) => mapRef.current?.easeTo({ pitch: on ? VIEW_3D.pitch : 0, bearing: on ? VIEW_3D.bearing : 0, duration: 900 }),
+    recenter: () => {
+      pausedUntil.current = 0
+      lastFollow.current = 0
+    },
+  }))
+
+  // ---- lit buildings ----
+  useEffect(() => {
+    const map = mapRef.current
+    if (!ready || !map) return
+    const set = new Set(hot)
+    PLACES.forEach((p, i) => {
+      map.setFeatureState({ source: 'buildings', id: i }, { hot: set.has(p.id) })
+      map.setFeatureState({ source: 'halos', id: i }, { hot: set.has(p.id) })
+    })
+  }, [ready, hot])
+
+  // ---- route line ----
+  useEffect(() => {
+    const src = ready ? (mapRef.current?.getSource('route') as GeoJSONSource | undefined) : undefined
+    src?.setData(
+      route
+        ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [lngLat(route.from), lngLat(route.to)] } }
+        : { type: 'FeatureCollection', features: [] },
+    )
+  }, [ready, route?.from.lat, route?.from.lng, route?.to.lat, route?.to.lng, route])
+
+  // ---- camera follow (Precision Find) ----
+  useEffect(() => {
+    const map = mapRef.current
+    if (!ready || !map || !follow || !follow.points.length) return
+    const now = Date.now()
+    if (now < pausedUntil.current || now - lastFollow.current < 1200) return
+    lastFollow.current = now
+    const bearing = follow.bearing ?? map.getBearing()
+    if (follow.points.length === 1) {
+      map.easeTo({ center: lngLat(follow.points[0]), zoom: 18.2, pitch: 55, bearing, duration: 1000 })
+      return
+    }
+    const b = new maplibregl.LngLatBounds()
+    follow.points.forEach((p) => b.extend(lngLat(p)))
+    map.fitBounds(b, { padding: { top: 140, bottom: 240, left: 70, right: 70 }, pitch: 55, bearing, maxZoom: 18.8, duration: 1000 })
+  }, [ready, follow])
+
+  // ---- labels + markers rendered through portals ----
+  const labelMarkers = useMemo<MapMarker[]>(() => {
+    const hidden = new Set(hideLabelsFor)
+    const lit = new Set(hot)
+    return PLACES.filter((p) => !hidden.has(p.id)).map((p) => ({
+      id: `place:${p.id}`,
+      lat: p.lat,
+      lng: p.lng,
+      anchor: 'bottom' as const,
+      node: (
+        <button
+          onClick={() => cb.current.onPlaceClick?.(p.id)}
+          className={`flex -translate-y-1 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold shadow-card backdrop-blur transition-opacity duration-300 ${
+            lit.has(p.id) ? 'border-white/30 bg-night/90 text-white' : 'border-white/10 bg-night/70 text-white/75'
+          } ${p.landmark || lit.has(p.id) || detail ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+        >
+          <span>{p.emoji}</span>
+          {p.short}
+        </button>
+      ),
+    }))
+  }, [hideLabelsFor, hot, detail])
+
+  const all = useMemo(() => [...labelMarkers, ...markers], [labelMarkers, markers])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!ready || !map) return
+    const seen = new Set<string>()
+    let created = false
+    for (const m of all) {
+      seen.add(m.id)
+      const existing = pins.current.get(m.id)
+      if (!existing) {
+        const el = document.createElement('div')
+        const marker = new maplibregl.Marker({ element: el, anchor: m.anchor ?? 'center', rotationAlignment: m.rotation === undefined ? 'viewport' : 'map', pitchAlignment: 'viewport', rotation: m.rotation ?? 0 })
+          .setLngLat(lngLat(m))
+          .addTo(map)
+        pins.current.set(m.id, { marker, el })
+        created = true
+      } else {
+        if (m.smooth) glide(existing, lngLat(m))
+        else existing.marker.setLngLat(lngLat(m))
+        if (m.rotation !== undefined) existing.marker.setRotation(m.rotation)
+      }
+    }
+    for (const [id, p] of pins.current) {
+      if (!seen.has(id)) {
+        if (p.tween) cancelAnimationFrame(p.tween)
+        p.marker.remove()
+        pins.current.delete(id)
+      }
+    }
+    if (created) rerender((n) => n + 1)
+  }, [ready, all])
+
+  if (failed) {
+    return (
+      <div className={`grid place-items-center bg-night p-8 text-center text-sm text-mist ${className}`}>
+        This device can’t draw the 3D map. Everything else still works.
+      </div>
+    )
+  }
+
+  return (
+    // callers position the map (absolute/relative + size); the canvas fills it
+    <div className={className || 'relative h-full w-full'} style={{ '--map-inset': `${insetBottom}px` } as React.CSSProperties}>
+      {/* sized, not absolutely positioned: maplibre's stylesheet forces .maplibregl-map to position: relative */}
+      <div ref={box} className="dm-map h-full w-full" />
+      {all.map((m) => {
+        const pin = pins.current.get(m.id)
+        return pin ? createPortal(m.node, pin.el, m.id) : null
+      })}
+    </div>
+  )
+})
+
+/** Ease a marker to its new position over ~0.7 s so live GPS updates look like walking, not teleporting. */
+function glide(pin: { marker: maplibregl.Marker; tween?: number }, to: [number, number]) {
+  const from = pin.marker.getLngLat()
+  if (pin.tween) cancelAnimationFrame(pin.tween)
+  const start = performance.now()
+  const step = (t: number) => {
+    const k = Math.min(1, (t - start) / 700)
+    const e = 1 - Math.pow(1 - k, 3)
+    pin.marker.setLngLat([from.lng + (to[0] - from.lng) * e, from.lat + (to[1] - from.lat) * e] as LngLatLike)
+    pin.tween = k < 1 ? requestAnimationFrame(step) : undefined
+  }
+  pin.tween = requestAnimationFrame(step)
+}
+

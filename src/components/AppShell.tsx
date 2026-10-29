@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Compass, Crown, EyeOff, MessageCircle, ShieldCheck, Sparkles, UsersRound, UserRound } from 'lucide-react'
+import { Compass, Crown, EyeOff, Map as MapIcon, MessageCircle, ShieldCheck, Sparkles, UsersRound, UserRound } from 'lucide-react'
 import { isPlus } from '../lib/plus'
 import { NavLink, useLocation, useOutlet } from 'react-router-dom'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -12,23 +12,30 @@ import { Aurora } from './Aurora'
 import { InstallBanner } from './InstallSheet'
 import { WifiOff } from 'lucide-react'
 import { EASE_OUT, pageVariants, spring } from '../lib/motion'
+import { useShareSpot } from '../hooks/useShareSpot'
 
 const NAV = [
   { to: '/app', label: 'Discover', icon: Compass, end: true },
   { to: '/app/chats', label: 'Chats', icon: MessageCircle },
+  { to: '/app/map', label: 'Map', icon: MapIcon },
   { to: '/app/hangouts', label: 'Hangouts', icon: UsersRound },
-  { to: '/app/guide', label: 'Guide', icon: Sparkles },
+  { to: '/app/guide', label: 'Guide', icon: Sparkles, desktopOnly: true },
   { to: '/app/me', label: 'Me', icon: UserRound },
 ]
+// the phone tab bar keeps five tabs; Guide is linked from Me there
+const TABS = NAV.filter((n) => !n.desktopOnly)
 
 export function AppShell() {
-  const { profile, isAdmin } = useAuth()
+  const { profile, isAdmin, session } = useAuth()
+  useShareSpot(session?.user.id)
   const { unreadTotal, crushCount } = useInbox()
   const { hide } = useDiscreet()
   const location = useLocation()
   const outlet = useOutlet()
   const lastTap = useRef(0)
   const immersive = /^\/app\/(chat|find)\//.test(location.pathname)
+  // the map fills the screen between the top bar and the tab bar instead of scrolling
+  const fullBleed = location.pathname === '/app/map'
   // each tab opens at its top instead of inheriting the last page's scroll position
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
@@ -108,7 +115,7 @@ export function AppShell() {
         </div>
       </aside>
 
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+      <div className={`relative z-10 flex min-w-0 flex-1 flex-col ${fullBleed ? 'h-dvh' : ''}`}>
         {/* mobile top bar */}
         {!immersive && (
           <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-ink/70 px-4 pb-3 pt-[calc(var(--safe-top)+12px)] backdrop-blur-xl lg:hidden">
@@ -134,7 +141,7 @@ export function AppShell() {
           </header>
         )}
 
-        <main className={`relative flex-1 ${immersive ? '' : 'pb-[calc(var(--safe-bottom)+96px)] lg:pb-8'}`}>
+        <main className={`relative flex-1 ${immersive || fullBleed ? 'min-h-0' : 'pb-[calc(var(--safe-bottom)+96px)] lg:pb-8'}`}>
           {/* enter-only transition: exit animations kept the old page mounted under the new one.
               Tabs fade up in place; chat and Find slide in from the side like a pushed screen. */}
           <motion.div
@@ -162,7 +169,7 @@ export function AppShell() {
             {/* fade the page out under the bar so scrolled content never collides with the labels */}
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[calc(var(--safe-bottom)+112px)] bg-gradient-to-t from-ink via-ink/85 to-transparent" />
             <div className="glass relative mx-auto flex max-w-md items-center justify-between rounded-[1.75rem] bg-night/80 px-2 py-2 shadow-card">
-              {NAV.map(({ to, label, icon: Icon, end }) => (
+              {TABS.map(({ to, label, icon: Icon, end }) => (
                 <NavLink key={to} to={to} end={end} className="relative flex-1" aria-label={label}>
                   {({ isActive }) => (
                     <div className="relative flex flex-col items-center gap-0.5 py-2">

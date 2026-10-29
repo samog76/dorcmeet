@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { BadgeCheck, Crown, LogOut, Save, ShieldCheck, Smartphone } from 'lucide-react'
+import { BadgeCheck, Crown, LogOut, Save, ShieldCheck, Smartphone, Sparkles } from 'lucide-react'
 import { InstallSheet } from '../components/InstallSheet'
 import { NotificationsCard } from '../components/NotificationsCard'
 import { useInstallState } from '../hooks/useInstallState'
@@ -96,6 +96,15 @@ export default function Me() {
           </span>
         </span>
         <span className="text-gold">→</span>
+      </Link>
+
+      <Link to="/app/guide" className="mt-3 flex items-center gap-4 rounded-3xl border border-line bg-surface p-4 transition hover:bg-white/[0.04] lg:hidden">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-iris/15 text-iris"><Sparkles size={20} /></span>
+        <span className="flex-1">
+          <span className="block font-semibold">Campus guide</span>
+          <span className="text-sm text-mist">Safe meet spots, Sabbath mode and staying subtle</span>
+        </span>
+        <span className="text-mist">→</span>
       </Link>
 
       {/* tabs */}

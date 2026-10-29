@@ -1,12 +1,14 @@
 import { motion } from 'framer-motion'
 import { MapPin } from 'lucide-react'
 import { lazy, Suspense } from 'react'
+import { Link } from 'react-router-dom'
 import { CAMPUS_TIPS, ICEBREAKERS, SPOTS } from '../lib/campus'
 import { isSabbath } from '../lib/sabbath'
 import { Spinner } from '../components/Spinner'
 import { PageHeader } from '../components/PageHeader'
 
-const FindMap = lazy(() => import('../components/FindMap'))
+const CampusMap3D = lazy(() => import('../components/CampusMap3D').then((m) => ({ default: m.CampusMap3D })))
+const SPOT_IDS = SPOTS.map((s) => s.id)
 
 export default function Guide() {
   const sabbath = isSabbath()
@@ -51,15 +53,15 @@ export default function Guide() {
                 <p className="font-semibold">{s.name}</p>
                 <p className="text-sm text-mist">{s.hint}</p>
               </div>
-              <a href={`https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lng}#map=19/${s.lat}/${s.lng}`} target="_blank" rel="noreferrer" className="grid h-9 w-9 place-items-center rounded-full text-mist hover:bg-white/5 hover:text-gold" aria-label={`Open ${s.name} in map`}>
+              <Link to="/app/map" className="grid h-9 w-9 place-items-center rounded-full text-mist hover:bg-white/5 hover:text-gold" aria-label={`See ${s.name} on the campus map`}>
                 <MapPin size={18} />
-              </a>
+              </Link>
             </motion.li>
           ))}
         </ul>
         <div className="card h-80 overflow-hidden lg:h-auto lg:min-h-[420px]">
           <Suspense fallback={<Spinner />}>
-            <FindMap me={null} peer={null} peerName="" />
+            <CampusMap3D className="relative h-full w-full" hot={SPOT_IDS} />
           </Suspense>
         </div>
       </div>

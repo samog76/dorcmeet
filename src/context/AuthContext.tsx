@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import type { Profile } from '../lib/types'
 import { disablePush } from '../lib/push'
+import { setSharingSpot } from '../lib/presence'
 
 interface AuthState {
   session: Session | null
@@ -93,6 +94,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     // stop this device getting the account's notifications once signed out
     await disablePush().catch(() => {})
+    // and stop showing their campus spot
+    await setSharingSpot(false).catch(() => {})
     await supabase.auth.signOut()
     setProfile(null)
   }, [])

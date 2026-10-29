@@ -1,6 +1,6 @@
 // dorcmeet service worker: fast repeat loads and an offline screen.
 // Only same-origin GETs are handled; Supabase (data, realtime, auth) always goes to the network.
-const VERSION = 'dm-v4'
+const VERSION = 'dm-v5'
 const SHELL = ['/index.html', '/offline.html', '/manifest.json', '/icons/icon-192.png', '/icon.svg']
 
 self.addEventListener('install', (event) => {
