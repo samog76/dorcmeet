@@ -1,6 +1,9 @@
 // dorcmeet Plus checkout via Paystack.
 //   checkout: creates a pending payment for the signed-in user and returns Paystack's hosted checkout URL
 //   verify:   asks Paystack whether that payment succeeded and, if so, grants Plus (idempotent with the webhook)
+//   cancel:   turns off auto-renew (Plus already paid for stays until it runs out)
+//   resume:   turns it back on before the paid month ends
+//   card:     a Paystack link where the student can change the card used for auto-renew
 // Secret: PAYSTACK_SECRET_KEY (sk_test_... or sk_live_...)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4'
 
@@ -31,11 +34,37 @@ function returnBase(origin: unknown) {
   return ALLOWED_RETURN.some((r) => r.test(o)) ? o : 'https://dorcmeet.com'
 }
 
+/** The Paystack plan behind an auto-renewing dorcmeet plan, created on first use and remembered. */
+async function planCode(plan: { id: string; name: string; amount_kobo: number; paystack_plan_code: string | null }) {
+  if (plan.paystack_plan_code) return plan.paystack_plan_code
+  const made = await paystack('/plan', {
+    method: 'POST',
+    body: JSON.stringify({ name: `dorcmeet Plus (${plan.name})`, interval: 'monthly', amount: plan.amount_kobo, currency: 'NGN', send_invoices: true, send_sms: false }),
+  })
+  if (!made.ok) {
+    console.error('plan create failed', made.body)
+    return null
+  }
+  const code = String(made.body.data.plan_code)
+  await admin.from('plans').update({ paystack_plan_code: code }).eq('id', plan.id)
+  return code
+}
+
+const LIVE = ['active', 'non-renewing', 'attention']
+
 async function checkout(userId: string, email: string, planId: string, origin: unknown) {
   const { data: plan } = await admin.from('plans').select('*').eq('id', planId).eq('active', true).maybeSingle()
   if (!plan) return json(400, { error: 'bad_plan' })
   const { data: profile } = await admin.from('profiles').select('suspended').eq('id', userId).maybeSingle()
   if (!profile || profile.suspended) return json(403, { error: 'not_allowed' })
+
+  let code: string | null = null
+  if (plan.recurring) {
+    const { data: sub } = await admin.from('subscriptions').select('status').eq('user_id', userId).maybeSingle()
+    if (sub && LIVE.includes(sub.status)) return json(409, { error: 'already_subscribed' })
+    code = await planCode(plan)
+    if (!code) return json(502, { error: 'paystack_failed' })
+  }
 
   const reference = `dm_${crypto.randomUUID().replaceAll('-', '')}`
   const { error } = await admin.from('payments').insert({ reference, user_id: userId, plan_id: plan.id, amount_kobo: plan.amount_kobo })
@@ -50,7 +79,8 @@ async function checkout(userId: string, email: string, planId: string, origin: u
       currency: 'NGN',
       reference,
       callback_url: `${base}/app/plus`,
-      channels: ['card', 'bank_transfer', 'ussd', 'bank'],
+      // Paystack can only renew from a saved card, so auto-renew is card-only
+      ...(code ? { plan: code, channels: ['card'] } : { channels: ['card', 'bank_transfer', 'ussd', 'bank'] }),
       metadata: { user_id: userId, plan_id: plan.id, cancel_action: `${base}/app/plus?cancelled=1` },
     }),
   })
@@ -79,7 +109,49 @@ async function verify(userId: string, reference: string) {
     console.error('grant failed', error)
     return json(500, { error: 'grant_failed' })
   }
+  const { data: plan } = await admin.from('plans').select('recurring').eq('id', pay.plan_id).maybeSingle()
+  if (plan?.recurring && tx.customer?.customer_code) await rememberSubscriber(userId, pay.plan_id, tx.customer.customer_code)
   return json(200, { status: 'success', plus_until: until })
+}
+
+/** First auto-renew payment: note the customer; the webhook fills in the subscription when Paystack creates it. */
+async function rememberSubscriber(userId: string, planId: string, customerCode: string) {
+  const { data: sub } = await admin.from('subscriptions').select('status, subscription_code').eq('user_id', userId).maybeSingle()
+  if (sub?.subscription_code && sub.status !== 'cancelled') return
+  // a fresh start (or a restart after cancelling): the old codes no longer apply
+  await admin.from('subscriptions').upsert({ user_id: userId, plan_id: planId, customer_code: customerCode, subscription_code: null, email_token: null, status: 'pending', updated_at: new Date().toISOString() })
+}
+
+async function cancel(userId: string) {
+  const { data: sub } = await admin.from('subscriptions').select('*').eq('user_id', userId).maybeSingle()
+  if (!sub?.subscription_code || !LIVE.includes(sub.status)) return json(404, { error: 'no_subscription' })
+  const res = await paystack('/subscription/disable', { method: 'POST', body: JSON.stringify({ code: sub.subscription_code, token: sub.email_token }) })
+  if (!res.ok) {
+    console.error('disable failed', res.body)
+    return json(502, { error: 'paystack_failed' })
+  }
+  await admin.from('subscriptions').update({ status: 'cancelled', next_payment_at: null, updated_at: new Date().toISOString() }).eq('user_id', userId)
+  return json(200, { status: 'cancelled' })
+}
+
+async function resume(userId: string) {
+  const { data: sub } = await admin.from('subscriptions').select('*').eq('user_id', userId).maybeSingle()
+  if (!sub?.subscription_code || !sub.email_token || !['non-renewing', 'cancelled'].includes(sub.status)) return json(404, { error: 'no_subscription' })
+  const res = await paystack('/subscription/enable', { method: 'POST', body: JSON.stringify({ code: sub.subscription_code, token: sub.email_token }) })
+  if (!res.ok) {
+    console.error('enable failed', res.body)
+    return json(409, { error: 'cannot_resume' })
+  }
+  await admin.from('subscriptions').update({ status: 'active', updated_at: new Date().toISOString() }).eq('user_id', userId)
+  return json(200, { status: 'active' })
+}
+
+async function cardLink(userId: string) {
+  const { data: sub } = await admin.from('subscriptions').select('subscription_code, status').eq('user_id', userId).maybeSingle()
+  if (!sub?.subscription_code || !LIVE.includes(sub.status)) return json(404, { error: 'no_subscription' })
+  const res = await paystack(`/subscription/${encodeURIComponent(sub.subscription_code)}/manage/link`)
+  if (!res.ok) return json(502, { error: 'paystack_failed' })
+  return json(200, { link: res.body.data.link })
 }
 
 Deno.serve(async (req) => {
@@ -101,5 +173,8 @@ Deno.serve(async (req) => {
   if (!Deno.env.get('PAYSTACK_SECRET_KEY')) return json(503, { error: 'not_configured' })
   if (body.action === 'checkout') return checkout(user.id, user.email, String(body.plan ?? ''), body.origin)
   if (body.action === 'verify') return verify(user.id, String(body.reference ?? ''))
+  if (body.action === 'cancel') return cancel(user.id)
+  if (body.action === 'resume') return resume(user.id)
+  if (body.action === 'card') return cardLink(user.id)
   return json(400, { error: 'bad_action' })
 })

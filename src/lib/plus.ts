@@ -2,7 +2,9 @@ import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import type { Profile } from './types'
 
-export interface Plan { id: string; name: string; amount_kobo: number; days: number; sort: number }
+export interface Plan { id: string; name: string; amount_kobo: number; days: number; sort: number; recurring: boolean }
+export type SubStatus = 'pending' | 'active' | 'non-renewing' | 'attention' | 'cancelled' | 'completed'
+export interface Subscription { plan_id: string; status: SubStatus; next_payment_at: string | null; card: string | null; subscription_code: string | null }
 export interface CrushHint { level: number | null; faculty: string | null; since: string }
 
 export const FREE_DAILY_SWIPES = 30
@@ -35,6 +37,9 @@ const MESSAGES: Record<string, string> = {
   paystack_failed: 'Paystack is having a moment. Try again shortly.',
   not_allowed: 'This account can’t make payments.',
   network: 'Can’t reach dorcmeet. Check your connection.',
+  already_subscribed: 'Auto-renew is already on for your account.',
+  no_subscription: 'There’s no auto-renew to change.',
+  cannot_resume: 'That subscription has ended — start auto-renew again below.',
 }
 
 /** Starts Paystack checkout; on success the browser leaves for Paystack's hosted page. */
@@ -54,4 +59,25 @@ export async function verifyPayment(reference: string) {
 export async function paymentsReady() {
   const r = await billing({ action: 'status' })
   return !!r.data?.configured
+}
+
+/** The student's auto-renew subscription, if they ever turned it on. */
+export async function loadSubscription() {
+  const { data } = await supabase.from('subscriptions').select('plan_id, status, next_payment_at, card, subscription_code').maybeSingle()
+  return (data as Subscription | null) ?? null
+}
+
+async function subAction(action: 'cancel' | 'resume') {
+  const r = await billing({ action })
+  return r.error ? MESSAGES[r.error] ?? 'Couldn’t change auto-renew. Try again.' : null
+}
+export const cancelAutoRenew = () => subAction('cancel')
+export const resumeAutoRenew = () => subAction('resume')
+
+/** Opens Paystack's page for changing the card auto-renew charges. */
+export async function openCardUpdate(): Promise<string | null> {
+  const r = await billing({ action: 'card' })
+  if (r.error) return MESSAGES[r.error] ?? 'Couldn’t open card settings. Try again.'
+  window.open(String(r.data?.link), '_blank', 'noopener')
+  return null
 }

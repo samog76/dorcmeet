@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowCounterClockwise, Check, Circle, CircleNotch, CrownSimple, EyeSlash, Funnel, Heart, Lightning, RadioButton, Sparkle } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowsClockwise, Check, Circle, CircleNotch, CreditCard, CrownSimple, EyeSlash, Funnel, Heart, Lightning, RadioButton, Sparkle, WarningCircle } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
-import { FREE_CRUSHES, FREE_DAILY_SWIPES, PLUS_CRUSHES, isPlus, loadPlans, naira, paymentsReady, startCheckout, verifyPayment, type Plan } from '../lib/plus'
+import { FREE_CRUSHES, FREE_DAILY_SWIPES, PLUS_CRUSHES, cancelAutoRenew, isPlus, loadPlans, loadSubscription, naira, openCardUpdate, paymentsReady, resumeAutoRenew, startCheckout, verifyPayment, type Plan, type Subscription } from '../lib/plus'
+import { Switch } from '../components/Switch'
 
 const PERKS = [
   { icon: Heart, title: 'See who wants to connect', body: 'Skip the guessing — see everyone who already said yes to you.' },
@@ -26,11 +27,15 @@ export default function Plus() {
   const [busy, setBusy] = useState<string | null>(null)
   const [pick, setPick] = useState<string | null>(null)
   const [ret, setRet] = useState<ReturnState | null>(null)
+  const [renew, setRenew] = useState(false)
+  const [sub, setSub] = useState<Subscription | null>(null)
+  const [subBusy, setSubBusy] = useState(false)
   const active = isPlus(profile)
 
   useEffect(() => {
     loadPlans().then(setPlans)
     paymentsReady().then(setReady)
+    loadSubscription().then(setSub)
   }, [])
 
   // back from Paystack: ?reference=… (and ?trxref=…), or ?cancelled=1
@@ -52,6 +57,7 @@ export default function Plus() {
     if (r.status === 'success') {
       await refreshProfile()
       setRet({ kind: 'success', until: r.plusUntil ?? null })
+      loadSubscription().then(setSub)
       navigator.vibrate?.([30, 40, 30])
     } else if (r.status === 'error') {
       setRet({ kind: 'error', message: ('message' in r && r.message) || 'Something went wrong.', reference: ref })
@@ -79,7 +85,33 @@ export default function Plus() {
 
   const until = profile?.plus_until ? new Date(profile.plus_until).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : null
 
-  const chosen = plans.find((p) => p.id === pick) ?? plans.find((p) => p.id === 'monthly') ?? plans[0]
+  // one-time passes are the cards; the auto-renewing plan rides on Monthly as a switch
+  const passes = plans.filter((p) => !p.recurring)
+  const autoPlan = plans.find((p) => p.recurring)
+  const chosen = passes.find((p) => p.id === pick) ?? passes.find((p) => p.id === 'monthly') ?? passes[0]
+  const subLive = !!sub && ['active', 'attention', 'non-renewing'].includes(sub.status)
+  const canRenew = !!autoPlan && chosen?.id === 'monthly' && !subLive
+  const toBuy = canRenew && renew ? autoPlan : chosen
+  const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : null)
+
+  const changeSub = async (fn: () => Promise<string | null>, done: string) => {
+    setSubBusy(true)
+    const err = await fn()
+    setSubBusy(false)
+    if (err) return toast(err, 'error')
+    toast(done, 'success')
+    setSub(await loadSubscription())
+  }
+  const turnOff = () => {
+    if (!confirm(`Turn off auto-renew? You keep Plus until ${until ?? 'the end of this month'}, and won’t be charged again.`)) return
+    changeSub(cancelAutoRenew, 'Auto-renew is off. No more charges.')
+  }
+  const cardUpdate = async () => {
+    setSubBusy(true)
+    const err = await openCardUpdate()
+    setSubBusy(false)
+    if (err) toast(err, 'error')
+  }
 
   return (
     <div className="page max-w-[720px] pb-10">
@@ -93,11 +125,52 @@ export default function Plus() {
         <h1 className="mt-3.5 font-display text-[44px] font-normal leading-[1.02] tracking-[-0.01em] sm:text-[56px]">
           dorcmeet <span className="text-grad pr-[.08em]">Plus</span>
         </h1>
-        <p className="mt-2 max-w-[420px] text-dusk-300 [text-wrap:pretty]">Move a little faster, a little more quietly. Pay weekly from your allowance — no auto-renew, no surprises.</p>
+        <p className="mt-2 max-w-[420px] text-dusk-300 [text-wrap:pretty]">Move a little faster, a little more quietly. Pay weekly or monthly from your allowance — it only renews if you switch that on.</p>
         {active && (
           <p className="tag-gold mt-4 gap-[5px] px-[11px]"><Check size={13} /> Plus is active until {until}</p>
         )}
       </div>
+
+      {/* auto-renew status, when they have it */}
+      {sub && sub.status !== 'completed' && (sub.status !== 'cancelled' || (active && sub.subscription_code)) && (
+        <div
+          className={`mt-3 rounded-card bg-surface p-4 ${sub.status === 'attention' ? 'shadow-[inset_0_0_0_1px_#A8402F]' : 'shadow-[inset_0_0_0_1px_rgba(255,236,220,.08)]'}`}
+          style={{ animation: 'rise .5s .1s both' }}
+        >
+          <div className="flex items-start gap-3">
+            {sub.status === 'attention' ? <WarningCircle size={22} className="mt-0.5 shrink-0 text-ember" /> : <ArrowsClockwise size={22} className={`mt-0.5 shrink-0 ${sub.status === 'active' ? 'text-gold' : 'text-dusk-500'}`} />}
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">
+                {sub.status === 'active' ? 'Auto-renew is on' : sub.status === 'attention' ? 'Your last renewal didn’t go through' : sub.status === 'pending' ? 'Setting up auto-renew…' : 'Auto-renew is off'}
+              </p>
+              <p className="mt-0.5 text-[13px] text-dusk-500">
+                {sub.status === 'active'
+                  ? `Next charge ${autoPlan ? naira(autoPlan.amount_kobo) : ''} on ${day(sub.next_payment_at) ?? 'your renewal date'}${sub.card ? ` · ${sub.card}` : ''}`
+                  : sub.status === 'attention'
+                    ? 'Update your card and Paystack will try again. Your Plus time already paid for still counts.'
+                    : sub.status === 'pending'
+                      ? 'Paystack is confirming it — this takes a moment.'
+                      : `You keep Plus until ${until ?? 'the end of this month'}, with no more charges.`}
+              </p>
+            </div>
+          </div>
+          {sub.status !== 'pending' && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(sub.status === 'active' || sub.status === 'attention') && (
+                <>
+                  <button className="btn-ghost h-9 px-3.5 text-[13px]" disabled={subBusy} onClick={cardUpdate}><CreditCard size={16} /> Update card</button>
+                  <button className="btn-text h-9 px-2 text-[13px] text-dusk-400 hover:text-ember-300" disabled={subBusy} onClick={turnOff}>Turn off auto-renew</button>
+                </>
+              )}
+              {(sub.status === 'non-renewing' || sub.status === 'cancelled') && (
+                <button className="btn-ghost h-9 px-3.5 text-[13px]" disabled={subBusy} onClick={() => changeSub(resumeAutoRenew, 'Auto-renew is back on.')}>
+                  <ArrowsClockwise size={16} /> Turn auto-renew back on
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* back from checkout */}
       <AnimatePresence>
@@ -149,7 +222,7 @@ export default function Plus() {
       {/* plans: pick one, then one button opens Paystack */}
       <h2 className="mb-2.5 mt-[22px] font-display text-[28px] font-normal leading-[1.02] tracking-[-0.01em]">{active ? 'Add more time' : 'Choose your plan'}</h2>
       <div className="grid grid-cols-2 gap-2.5">
-        {plans.map((plan, i) => {
+        {passes.map((plan, i) => {
           const on = chosen?.id === plan.id
           return (
             <motion.button
@@ -172,20 +245,39 @@ export default function Plus() {
           )
         })}
       </div>
+      <AnimatePresence initial={false}>
+        {canRenew && (
+          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.3, ease: [0.2, 0.9, 0.2, 1] }} className="overflow-hidden">
+            <div className={`mt-2.5 rounded-card bg-surface px-4 transition-shadow duration-300 ${renew ? 'shadow-[inset_0_0_0_1px_#9C6A1E]' : ''}`}>
+              <div className="flex items-center gap-3.5 py-3.5">
+                <ArrowsClockwise size={20} className={`shrink-0 ${renew ? 'text-gold' : 'text-dusk-500'}`} />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">Renew automatically</p>
+                  <p className="mt-0.5 text-[13px] text-dusk-500">{naira(autoPlan!.amount_kobo)} from your card every month until you turn it off. Card only.</p>
+                </div>
+                <Switch checked={renew} onChange={setRenew} label="Renew Monthly automatically" />
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <button
         className="btn-primary relative mt-3.5 h-12 w-full overflow-hidden text-[15px] shadow-[0_0_30px_-10px_#FF6B5B]"
-        disabled={!ready || !!busy || !chosen}
-        onClick={() => chosen && buy(chosen)}
+        disabled={!ready || !!busy || !toBuy}
+        onClick={() => toBuy && buy(toBuy)}
       >
         {busy ? (
           <>
             <span className="absolute inset-0 bg-[linear-gradient(90deg,transparent,rgba(255,107,91,.3),transparent)]" style={{ animation: 'shimmer 1s infinite' }} />
             Opening Paystack…
           </>
-        ) : ready === false ? 'Coming soon' : chosen ? (active ? `Add ${chosen.days} days` : `Get ${chosen.name}`) : 'Loading plans…'}
+        ) : ready === false ? 'Coming soon' : toBuy ? (toBuy.recurring ? 'Start monthly auto-renew' : active ? `Add ${toBuy.days} days` : `Get ${toBuy.name}`) : 'Loading plans…'}
       </button>
       <p className="mt-3 text-center text-xs text-dusk-600">
-        One payment · no auto-renew. Secure checkout by Paystack — card, bank transfer or USSD. Shows as “dorcmeet” on your statement. Time adds on to any Plus you already have.
+        {toBuy?.recurring
+          ? 'Charged today, then every month on the same day. Turn it off anytime here — you keep what you’ve paid for.'
+          : 'One payment · doesn’t renew.'}{' '}
+        Secure checkout by Paystack — card, bank transfer or USSD{toBuy?.recurring ? ' (auto-renew: card only)' : ''}. Shows as “dorcmeet” on your statement. Time adds on to any Plus you already have.
       </p>
     </div>
   )
