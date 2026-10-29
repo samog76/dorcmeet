@@ -62,5 +62,5 @@ export function randomAlias() {
 /** Babcock student addresses only (…@student.babcock.edu.ng). Mirrors the DB check. */
 export const STUDENT_DOMAIN = 'student.babcock.edu.ng'
 export function isBabcockEmail(email: string) {
-  return /^[^\s@]+@student\.babcock\.edu\.ng$/i.test(email.trim())
+  return /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?@student\.babcock\.edu\.ng$/.test(email.normalize('NFKC').trim().toLowerCase())
 }

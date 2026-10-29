@@ -1,9 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import type { Profile } from '../lib/types'
 import { disablePush } from '../lib/push'
 import { setSharingSpot } from '../lib/presence'
+import { deletePhoto } from '../lib/photos'
 
 interface AuthState {
   session: Session | null
@@ -27,19 +28,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profileChecked, setProfileChecked] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
 
+  const retry = useRef<ReturnType<typeof setTimeout>>()
   const loadProfile = useCallback(async (uid: string | undefined) => {
+    clearTimeout(retry.current)
     if (!uid) {
       setProfile(null)
       setProfileChecked(false)
       setIsAdmin(false)
       return
     }
-    const [{ data }, { data: admin }] = await Promise.all([
+    const [{ data, error }, { data: admin, error: adminError }] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
       supabase.rpc('is_admin'),
     ])
+    // a network blip (switching apps on a flaky connection) must not wipe the profile: that would swap
+    // the whole app for "Almost there" and drop a call in progress. Keep what we had and try again later.
+    if (error) {
+      retry.current = setTimeout(() => loadProfile(uid), 5000)
+      return
+    }
+    clearTimeout(retry.current)
     setProfile((data as Profile) ?? null)
-    setIsAdmin(admin === true)
+    if (!adminError) setIsAdmin(admin === true)
     setProfileChecked(true)
   }, [])
 
@@ -49,8 +59,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await loadProfile(data.session?.user.id)
       setLoading(false)
     })
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+    let lastUid: string | undefined
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s)
+      // token refreshes and the "signed in again" that fires when the tab comes back don't change who
+      // you are, so don't reload the profile for them
+      const same = s?.user.id === lastUid && (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN')
+      lastUid = s?.user.id
+      if (same) return
       // defer: calling supabase inside this callback can deadlock the auth lock
       setTimeout(() => loadProfile(s?.user.id), 0)
     })
@@ -83,12 +99,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!uid) return { error: 'Not signed in' }
       // strip server-managed columns
       const { id: _i, verified: _v, created_at: _c, suspended: _s, plus_until: _p, ...rest } = patch
+      const before = profile?.photos ?? []
       const { data, error } = await supabase.from('profiles').update(rest).eq('id', uid).select('*').single()
       if (error) return { error: error.message }
+      // photos dropped from the saved profile are removed from storage now, not when the X was tapped
+      if (patch.photos) before.filter((p) => !patch.photos!.includes(p)).forEach((p) => deletePhoto(p))
       setProfile(data as Profile)
       return { error: null }
     },
-    [session?.user.id],
+    [session?.user.id, profile?.photos],
   )
 
   const signOut = useCallback(async () => {

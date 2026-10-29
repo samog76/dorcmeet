@@ -29,6 +29,8 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   const me = session?.user.id
   const toast = useToast()
   const { discreet } = useDiscreet()
+  const discreetRef = useRef(discreet)
+  discreetRef.current = discreet
   const [matches, setMatches] = useState<MatchWithPeer[]>([])
   const [loading, setLoading] = useState(true)
   const [crushCount, setCrushCount] = useState(0)
@@ -43,26 +45,20 @@ export function InboxProvider({ children }: { children: ReactNode }) {
     const { data: ms } = await supabase.from('matches').select('*').order('last_message_at', { ascending: false })
     const list = (ms ?? []) as Match[]
     const peerIds = list.map((m) => (m.user_a === me ? m.user_b : m.user_a))
-    const [{ data: peers }, { data: msgs }, { data: crushes }] = await Promise.all([
+    const [{ data: peers }, { data: summary }, { data: crushes }] = await Promise.all([
       peerIds.length ? supabase.from('profiles').select('*').in('id', peerIds) : Promise.resolve({ data: [] }),
-      list.length
-        ? supabase.from('messages').select('*').in('match_id', list.map((m) => m.id)).order('created_at', { ascending: false }).limit(500)
-        : Promise.resolve({ data: [] }),
+      // each chat's newest message and unread count, however many messages the other chats have
+      list.length ? supabase.rpc('inbox_summary') : Promise.resolve({ data: [] }),
       supabase.rpc('crush_count'),
     ])
-    const byId = new Map((peers as Profile[]).map((p) => [p.id, p]))
-    const messages = (msgs ?? []) as Message[]
+    const byId = new Map(((peers ?? []) as Profile[]).map((p) => [p.id, p]))
+    const sums = new Map(((summary ?? []) as { match_id: string; last: Message | null; unread: number }[]).map((x) => [x.match_id, x]))
     const enriched: MatchWithPeer[] = list
       .map((m) => {
         const peer = byId.get(m.user_a === me ? m.user_b : m.user_a)
         if (!peer) return null
-        const mine = messages.filter((x) => x.match_id === m.id)
-        return {
-          ...m,
-          peer,
-          last: mine[0] ?? null,
-          unread: mine.filter((x) => x.sender_id !== me && !x.read_at).length,
-        }
+        const sum = sums.get(m.id)
+        return { ...m, peer, last: sum?.last ?? null, unread: sum?.unread ?? 0 }
       })
       .filter(Boolean) as MatchWithPeer[]
     setMatches(enriched)
@@ -97,7 +93,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
             .sort((a, b) => +new Date(b.last_message_at) - +new Date(a.last_message_at)),
         )
         if (m.sender_id !== me && !isActive && m.kind !== 'call') {
-          toast(discreet ? 'New note in your planner' : `${displayName(known.peer)}: ${m.body.slice(0, 60)}`)
+          toast(discreetRef.current ? 'New note in your planner' : `${displayName(known.peer)}: ${m.body.slice(0, 60)}`)
           if (navigator.vibrate) navigator.vibrate(30)
         }
       })
@@ -106,7 +102,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
         const id = (p.new as Match).id
         // the swipe RPC usually returns before this event; give it a moment before deciding
         setTimeout(() => {
-          if (!ownMatches.current.has(id)) toast(discreet ? 'Planner synced' : 'You have a new connection', 'success')
+          if (!ownMatches.current.has(id)) toast(discreetRef.current ? 'Planner synced' : 'You have a new connection', 'success')
         }, 800)
       })
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'matches' }, () => refresh())
@@ -114,7 +110,8 @@ export function InboxProvider({ children }: { children: ReactNode }) {
     return () => {
       supabase.removeChannel(ch)
     }
-  }, [me, refresh, toast, discreet])
+    // discreet is read through a ref: toggling it must not tear down the live connection
+  }, [me, refresh, toast])
 
   const onMessage = useCallback((cb: MessageListener) => {
     listeners.current.add(cb)

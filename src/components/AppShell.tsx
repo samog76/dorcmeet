@@ -73,6 +73,17 @@ export function AppShell() {
     return () => document.removeEventListener('click', onClick, true)
   }, [navigate])
 
+  // tapping a notification while the app is open: the service worker asks us to route in place
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return
+    const onMsg = (e: MessageEvent) => {
+      const url = e.data?.type === 'dm:navigate' ? String(e.data.url) : ''
+      if (url.startsWith('/app')) withViewTransition(kindFor(pathRef.current, url.split('?')[0]), () => navigate(url))
+    }
+    navigator.serviceWorker.addEventListener('message', onMsg)
+    return () => navigator.serviceWorker.removeEventListener('message', onMsg)
+  }, [navigate])
+
   const logoTap = () => {
     const now = Date.now()
     if (now - lastTap.current < 350) hide()

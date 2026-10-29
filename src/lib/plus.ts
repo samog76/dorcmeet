@@ -74,10 +74,11 @@ async function subAction(action: 'cancel' | 'resume') {
 export const cancelAutoRenew = () => subAction('cancel')
 export const resumeAutoRenew = () => subAction('resume')
 
-/** Opens Paystack's page for changing the card auto-renew charges. */
+/** Goes to Paystack's page for changing the card auto-renew charges (same tab: popups opened after a
+ *  network call are blocked on iPhone). */
 export async function openCardUpdate(): Promise<string | null> {
   const r = await billing({ action: 'card' })
   if (r.error) return MESSAGES[r.error] ?? 'Couldn’t open card settings. Try again.'
-  window.open(String(r.data?.link), '_blank', 'noopener')
+  window.location.assign(String(r.data?.link))
   return null
 }

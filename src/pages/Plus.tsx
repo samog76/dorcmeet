@@ -61,10 +61,19 @@ export default function Plus() {
       navigator.vibrate?.([30, 40, 30])
     } else if (r.status === 'error') {
       setRet({ kind: 'error', message: ('message' in r && r.message) || 'Something went wrong.', reference: ref })
+    } else if (['failed', 'abandoned', 'reversed'].includes(r.status)) {
+      setRet({ kind: 'error', message: r.status === 'abandoned' ? 'That checkout wasn’t completed — no money was taken.' : 'That payment didn’t go through. You haven’t been charged for Plus.', reference: ref })
     } else {
       setRet({ kind: 'pending', reference: ref })
     }
   }
+
+  // back from Paystack via the browser's back button: the page is restored as it was, still "Opening Paystack…"
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => e.persisted && setBusy(null)
+    window.addEventListener('pageshow', onShow)
+    return () => window.removeEventListener('pageshow', onShow)
+  }, [])
 
   const buy = async (plan: Plan) => {
     setBusy(plan.id)

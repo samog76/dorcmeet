@@ -92,7 +92,7 @@ export function NotificationsCard() {
 
       {state === 'on' && (
         <button className="btn-ghost mt-4 w-full text-sm" onClick={test} disabled={busy}>
-          <PaperPlaneRight size={16} /> PaperPlaneRight a test notification
+          <PaperPlaneRight size={16} /> Send a test notification
         </button>
       )}
       <InstallSheet open={installOpen} onClose={() => setInstallOpen(false)} />

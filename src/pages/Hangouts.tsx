@@ -43,7 +43,8 @@ export default function Hangouts() {
     const { data: mem } = ids.length ? await supabase.from('hangout_members').select('*').in('hangout_id', ids) : { data: [] }
     const members = (mem ?? []) as { hangout_id: string; user_id: string }[]
     const pids = [...new Set([...members.map((m) => m.user_id), ...list.map((h) => h.host_id)])]
-    const { data: ps } = pids.length ? await supabase.from('profiles').select('*').in('id', pids) : { data: [] }
+    // hosts and members are mostly people you aren't matched with: fetch their public cards, not full profiles
+    const { data: ps } = pids.length ? await supabase.rpc('profile_cards', { ids: pids }) : { data: [] }
     const byId = new Map(((ps ?? []) as Profile[]).map((p) => [p.id, p]))
     setRows(
       list.map((h) => ({
@@ -201,6 +202,7 @@ function CreateHangout({ open, onClose, onCreated }: { open: boolean; onClose: (
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!session) return
+    if (!at || isNaN(+new Date(at))) return toast('Pick when it starts', 'error')
     setBusy(true)
     const { data, error } = await supabase
       .from('hangouts')

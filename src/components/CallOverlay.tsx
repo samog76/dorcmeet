@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useCall } from '../context/CallContext'
 import { Avatar } from './Avatar'
 import { displayName } from '../lib/util'
+import { useDiscreet } from '../context/DiscreetContext'
 
 function useTimer(startedAt: number | null) {
   const [now, setNow] = useState(Date.now())
@@ -35,6 +36,7 @@ function AudioEl({ stream }: { stream: MediaStream | null }) {
 
 export function CallOverlay() {
   const call = useCall()
+  const { discreet } = useDiscreet()
   const timer = useTimer(call.startedAt)
   const boundary = useRef<HTMLDivElement>(null)
   const open = call.status !== 'idle' && call.peer
@@ -67,7 +69,7 @@ export function CallOverlay() {
             <VideoEl stream={call.remoteStream} className="absolute inset-0 h-full w-full object-cover" />
           ) : (
             <>
-              {call.peer.photos[0] && (
+              {call.peer.photos[0] && !discreet && (
                 <img src={call.peer.photos[0]} alt="" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-40 blur-3xl" />
               )}
               <div className="absolute inset-0 bg-gradient-to-b from-ink/40 via-ink/70 to-ink" />
@@ -90,11 +92,11 @@ export function CallOverlay() {
                     />
                   ))}
                 <motion.div animate={ringing ? { scale: [1, 1.04, 1] } : {}} transition={{ duration: 1.6, repeat: Infinity }}>
-                  <Avatar profile={call.peer} size={150} ring />
+                  <Avatar profile={call.peer} size={150} ring blur={discreet} />
                 </motion.div>
               </div>
             )}
-            <h2 className="h-display mt-8 text-4xl drop-shadow">{displayName(call.peer)}</h2>
+            <h2 className="h-display mt-8 text-4xl drop-shadow">{discreet ? call.peer.alias || displayName(call.peer) : displayName(call.peer)}</h2>
             <motion.p key={statusText} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-2 font-medium tabular-nums text-cream/75">
               {statusText}
             </motion.p>

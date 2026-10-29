@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { CircleNotch, Plus, Star, X } from '@phosphor-icons/react'
 import { useRef, useState } from 'react'
-import { deletePhoto, uploadPhoto } from '../lib/photos'
+import { uploadPhoto } from '../lib/photos'
 import { useToast } from '../context/ToastContext'
 
 const MAX = 6
@@ -56,10 +56,8 @@ export function PhotoGrid({ uid, photos, onChange }: { uid: string; photos: stri
               )}
               <button
                 type="button"
-                onClick={() => {
-                  onChange(photos.filter((x) => x !== p))
-                  deletePhoto(p)
-                }}
+                // the file is deleted once the profile saves without it, so leaving without saving keeps it
+                onClick={() => onChange(photos.filter((x) => x !== p))}
                 className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-ink/70 backdrop-blur hover:bg-ember hover:text-cocoa"
                 aria-label="Remove photo"
               >

@@ -64,12 +64,15 @@ export default function Chat() {
       .from('messages')
       .select('*')
       .eq('match_id', matchId)
-      .order('created_at', { ascending: true })
+      // the newest 500, shown oldest first
+      .order('created_at', { ascending: false })
       .limit(500)
       .then(({ data }) => {
         if (!alive) return
-        history.current = new Set((data ?? []).map((m) => m.id as string))
-        setMessages((data ?? []) as Message[])
+        const loaded = ((data ?? []) as Message[]).reverse()
+        history.current = new Set(loaded.map((m) => m.id))
+        // keep anything that arrived live while history was loading
+        setMessages((live) => [...loaded, ...live.filter((m) => !history.current.has(m.id) && !m.id.startsWith('tmp'))])
         setLoading(false)
       })
     return () => {
@@ -133,17 +136,18 @@ export default function Chat() {
   const send = useCallback(
     async (body: string, kind: Message['kind'] = 'text', meta: Record<string, unknown> = {}) => {
       const clean = body.trim()
-      if (!clean || !me) return
+      if (!clean || !me) return false
       const tmp: Message = { id: `tmp-${Date.now()}`, match_id: matchId, sender_id: me, kind, body: clean, meta, read_at: null, created_at: new Date().toISOString() }
       setMessages((m) => [...m, tmp])
       const { data, error } = await supabase.from('messages').insert({ match_id: matchId, sender_id: me, kind, body: clean, meta }).select('*').single()
       if (error) {
         toast('Message not sent', 'error')
         setMessages((m) => m.filter((x) => x.id !== tmp.id))
-        return
+        return false
       }
       history.current.add(data.id)
       setMessages((m) => (m.some((x) => x.id === data.id) ? m.filter((x) => x.id !== tmp.id) : m.map((x) => (x.id === tmp.id ? (data as Message) : x))))
+      return true
     },
     [matchId, me, toast],
   )
@@ -158,17 +162,18 @@ export default function Chat() {
   }
 
   const unmatch = async () => {
-    if (!confirm(`Unmatch ${displayName(peer)}? Your chat will be deleted for both of you.`)) return
-    await supabase.from('matches').delete().eq('id', matchId)
+    if (!confirm(`Unmatch ${discreet ? peer?.alias || displayName(peer) : displayName(peer)}? Your chat will be deleted for both of you.`)) return
+    const { error } = await supabase.from('matches').delete().eq('id', matchId)
+    if (error) return toast('Couldn’t unmatch — check your connection and try again.', 'error')
     await refresh()
     navigate('/app/chats', { replace: true })
   }
 
   const block = async (reason: string) => {
     if (!peer) return
-    // block first so they can't re-match, then remove the match (allowed by the unmatch policy)
-    await supabase.rpc('block_user', { target: peer.id, reason })
-    await supabase.from('matches').delete().eq('id', matchId)
+    // the server blocks, files the report and ends the match in one step
+    const { error } = await supabase.rpc('block_user', { target: peer.id, reason })
+    if (error) return toast('Couldn’t block — check your connection and try again.', 'error')
     toast('Blocked and reported. Thank you for keeping dorcmeet safe.', 'success')
     await refresh()
     navigate('/app/chats', { replace: true })
@@ -277,8 +282,9 @@ export default function Chat() {
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          send(text)
+          const draft = text
           setText('')
+          send(draft).then((ok) => !ok && setText((t) => t || draft))
         }}
         className="shrink-0 px-3 pb-[calc(var(--safe-bottom)+14px)] pt-2 sm:px-6"
       >
@@ -291,8 +297,9 @@ export default function Chat() {
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault()
-                send(text)
+                const draft = text
                 setText('')
+                send(draft).then((ok) => !ok && setText((t) => t || draft))
               }
             }}
             rows={1}
@@ -307,7 +314,7 @@ export default function Chat() {
       </form>
 
       {/* sheets */}
-      <Sheet open={sheet === 'menu'} onClose={() => setSheet(null)} title={displayName(peer)}>
+      <Sheet open={sheet === 'menu'} onClose={() => setSheet(null)} title={name}>
         <div className="flex flex-col gap-1">
           <MenuItem icon={<User size={18} />} label="View profile" onClick={() => setSheet('profile')} />
           <MenuItem icon={<Crosshair size={18} />} label="Precision Find" onClick={() => navigate(`/app/find/${matchId}`)} />
@@ -317,7 +324,7 @@ export default function Chat() {
       </Sheet>
 
       <Sheet open={sheet === 'report'} onClose={() => setSheet(null)} title="Block & report">
-        <p className="mb-4 text-sm text-dusk-400">{displayName(peer)} won’t be able to see you or message you again. They won’t be told who reported them.</p>
+        <p className="mb-4 text-sm text-dusk-400">{name} won’t be able to see you or message you again. They won’t be told who reported them.</p>
         <div className="space-y-2">
           {REPORT_REASONS.map((r) => (
             <button key={r} onClick={() => block(r)} className="w-full rounded-[14px] bg-cream/[0.03] px-3.5 py-3 text-left font-medium shadow-[inset_0_0_0_1px_#433632] transition-shadow hover:shadow-[inset_0_0_0_1px_#FF6B5B]">
@@ -416,7 +423,7 @@ function MeetupSheet({ open, onClose, onSend }: { open: boolean; onClose: () => 
       <input id="at" type="datetime-local" className="input h-11" value={at} onChange={(e) => setAt(e.target.value)} />
       <label className="label mt-4" htmlFor="note">Note (optional)</label>
       <input id="note" className="input h-11" value={note} onChange={(e) => setNote(e.target.value)} placeholder="I’ll be in a navy shirt" maxLength={120} />
-      <button className="btn-primary mt-5 h-12 w-full text-[15px]" onClick={() => onSend(note.trim() || 'Meetup', { spot_id: spot, at: new Date(at).toISOString() })}>
+      <button className="btn-primary mt-5 h-12 w-full text-[15px]" disabled={!at || isNaN(+new Date(at))} onClick={() => onSend(note.trim() || 'Meetup', { spot_id: spot, at: new Date(at).toISOString() })}>
         Send plan
       </button>
     </Sheet>

@@ -48,13 +48,16 @@ export default function Discover() {
   const vtNavigate = useVtNavigate()
   const seen = useRef(new Set<string>())
   const fetching = useRef(false)
+  const request = useRef(0)
 
   const resting = !!profile?.sabbath_mode && isSabbath() && !browseSabbath
 
   const load = useCallback(
     async (reset = false) => {
-      if (fetching.current) return
+      // a top-up waits for the fetch in flight; a reset (new intent or filters) always wins
+      if (fetching.current && !reset) return
       fetching.current = true
+      const req = ++request.current
       if (reset) {
         seen.current.clear()
         setLoading(true)
@@ -68,6 +71,7 @@ export default function Discover() {
         p_hall: f.hall,
         p_interest: f.interest,
       })
+      if (req !== request.current) return
       fetching.current = false
       if (error) {
         toast(error.message, 'error')

@@ -12,6 +12,7 @@ import { displayName } from '../lib/util'
 import type { CampusMapHandle, MapMarker } from '../components/CampusMap3D'
 import { useAuth } from '../context/AuthContext'
 import { useInbox } from '../context/InboxContext'
+import { useDiscreet } from '../context/DiscreetContext'
 import { useGeo, useHeading } from '../hooks/useGeo'
 import { Avatar } from '../components/Avatar'
 import { Spinner } from '../components/Spinner'
@@ -37,6 +38,7 @@ export default function Find() {
   const { session } = useAuth()
   const me = session?.user.id ?? ''
   const { matches, loading } = useInbox()
+  const { hidden, discreet } = useDiscreet()
   const navigate = useNavigate()
   const match = matches.find((m) => m.id === matchId)
   const peer = match?.peer
@@ -93,12 +95,29 @@ export default function Find() {
 
   // broadcast our fix (throttled)
   useEffect(() => {
-    if (!sharing || !fix) return
+    if (!sharing || !fix || hidden) return
     const now = Date.now()
     if (now - lastSent.current < 900) return
     lastSent.current = now
     chan.current?.send('loc', { lat: fix.lat, lng: fix.lng, acc: fix.acc })
-  }, [fix, sharing])
+  }, [fix, sharing, hidden])
+
+  // heartbeat: phones standing still (often iPhones) stop reporting positions, which would make the
+  // other person's screen drop us after 20 s exactly when we're waiting for each other. Re-send the
+  // last fix every 5 s while sharing, but never while the app is hidden or disguised.
+  const lastFix = useRef(fix)
+  lastFix.current = fix
+  useEffect(() => {
+    if (!sharing || hidden) return
+    const t = setInterval(() => {
+      const f = lastFix.current
+      if (f && document.visibilityState === 'visible') chan.current?.send('loc', { lat: f.lat, lng: f.lng, acc: f.acc })
+    }, 5000)
+    return () => clearInterval(t)
+  }, [sharing, hidden])
+  useEffect(() => {
+    if (hidden) chan.current?.send('loc:stop')
+  }, [hidden])
 
   // drop stale peer fixes
   useEffect(() => {
@@ -156,7 +175,7 @@ export default function Find() {
     return loading ? <Spinner /> : <div className="p-10 text-center text-dusk-400">Not available. <Link to="/app/chats" className="text-ember">Back</Link></div>
   }
 
-  const name = displayName(peer)
+  const name = discreet ? peer.alias || displayName(peer) : displayName(peer)
 
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden">

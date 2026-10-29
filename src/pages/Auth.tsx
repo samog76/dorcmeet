@@ -82,7 +82,8 @@ export default function Auth() {
       setError(failure)
       setShake((s) => s + 1)
       setCode(Array(CODE_LENGTH).fill(''))
-      boxes.current[0]?.focus()
+      // after the boxes re-enable, or the phone keyboard closes
+      setTimeout(() => boxes.current[0]?.focus(), 0)
     }
     // on success the auth listener picks up the session and routes into the app
   }

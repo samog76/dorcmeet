@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { AnimatePresence, MotionConfig } from 'framer-motion'
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { Prohibit, Wrench } from '@phosphor-icons/react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ToastProvider } from './context/ToastContext'
@@ -35,17 +35,21 @@ const AdminLog = lazy(() => import('./pages/admin/Log'))
 
 function PublicOnly({ children }: { children: React.ReactNode }) {
   const { session, loading } = useAuth()
+  const location = useLocation()
   if (loading) return <FullScreenSpinner />
-  if (session) return <Navigate to="/app" replace />
+  // back to where they were headed before signing in (e.g. a chat from a notification)
+  const from = (location.state as { from?: string } | null)?.from
+  if (session) return <Navigate to={from?.startsWith('/app') || from?.startsWith('/admin') ? from : '/app'} replace />
   return <>{children}</>
 }
 
 function RequireAuth() {
   const { session, profile, loading, profileChecked, refreshProfile, signOut } = useAuth()
+  const location = useLocation()
   if (session && profileChecked && !profile) return <ProfileMissing onRetry={refreshProfile} onSignOut={signOut} />
   if (profile?.suspended) return <Suspended onSignOut={signOut} />
   if (loading || (session && !profile)) return <FullScreenSpinner />
-  if (!session) return <Navigate to="/auth" replace />
+  if (!session) return <Navigate to="/auth" replace state={{ from: location.pathname + location.search }} />
   return (
     <InboxProvider>
       <CallProvider>

@@ -48,21 +48,42 @@ function iceServers(): RTCIceServer[] {
   return servers
 }
 
+/**
+ * One shared audio context, unlocked by the first tap anywhere: iOS keeps a context created outside a
+ * user gesture silent, and an incoming call never arrives during one.
+ */
+let audio: AudioContext | null = null
+function unlockAudio() {
+  try {
+    audio ??= new AudioContext()
+    if (audio.state === 'suspended') audio.resume().catch(() => {})
+  } catch {
+    /* no WebAudio */
+  }
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', unlockAudio, { once: true, capture: true })
+  document.addEventListener('keydown', unlockAudio, { once: true, capture: true })
+}
+
 /** Soft two-tone ring using WebAudio — no asset needed. */
 function makeRinger() {
-  let ctx: AudioContext | null = null
   let timer: ReturnType<typeof setInterval> | null = null
   const beep = () => {
-    if (!ctx) return
+    const ctx = audio
+    if (!ctx || ctx.state !== 'running') {
+      navigator.vibrate?.([200, 100, 200])
+      return
+    }
     const t = ctx.currentTime
     ;[0, 0.22].forEach((offset, i) => {
-      const o = ctx!.createOscillator()
-      const g = ctx!.createGain()
+      const o = ctx.createOscillator()
+      const g = ctx.createGain()
       o.frequency.value = i ? 660 : 880
       g.gain.setValueAtTime(0.0001, t + offset)
       g.gain.exponentialRampToValueAtTime(0.12, t + offset + 0.02)
       g.gain.exponentialRampToValueAtTime(0.0001, t + offset + 0.2)
-      o.connect(g).connect(ctx!.destination)
+      o.connect(g).connect(ctx.destination)
       o.start(t + offset)
       o.stop(t + offset + 0.22)
     })
@@ -70,24 +91,22 @@ function makeRinger() {
   }
   return {
     start() {
-      try {
-        ctx = new AudioContext()
-        beep()
-        timer = setInterval(beep, 1800)
-      } catch {
-        /* autoplay blocked */
-      }
+      unlockAudio()
+      beep()
+      timer = setInterval(beep, 1800)
     },
     stop() {
       if (timer) clearInterval(timer)
       timer = null
-      ctx?.close().catch(() => {})
-      ctx = null
     },
   }
 }
 
 const Ctx = createContext<CallApi | null>(null)
+
+/** Waits for the call channel to connect, but gives up instead of hanging on "Ringing…" forever. */
+const connected = (ready: Promise<void>, ms = 10_000) =>
+  Promise.race([ready.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), ms))])
 
 export function CallProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth()
@@ -102,6 +121,10 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
   const stateRef = useRef(state)
   stateRef.current = state
+  // lets the app-update reload (main.tsx) wait until the call is over
+  useEffect(() => {
+    ;(window as Window & { dmInCall?: boolean }).dmInCall = state.status !== 'idle' && state.status !== 'ended'
+  }, [state.status])
   const pc = useRef<RTCPeerConnection | null>(null)
   const chan = useRef<MatchChannel | null>(null)
   const offs = useRef<(() => void)[]>([])
@@ -112,8 +135,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const facing = useRef<'user' | 'environment'>('user')
   const matchesRef = useRef(matches)
   matchesRef.current = matches
+  // bumped on every hang-up/teardown; a step that finishes after one (a permission prompt answered
+  // late, a slow channel) sees the change and backs out instead of carrying on with no call on screen
+  const gen = useRef(0)
 
   const cleanup = useCallback((note: string | null) => {
+    gen.current++
     ringer.current.stop()
     if (timeout.current) clearTimeout(timeout.current)
     offs.current.forEach((f) => f())
@@ -135,11 +162,16 @@ export function CallProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const getMedia = async (video: boolean) => {
+  /** Mic/camera for the call; null if the call was hung up while the permission prompt was open. */
+  const getMedia = async (video: boolean, my: number) => {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true },
       video: video ? { facingMode: facing.current, width: { ideal: 1280 }, height: { ideal: 720 } } : false,
     })
+    if (my !== gen.current) {
+      stream.getTracks().forEach((t) => t.stop())
+      return null
+    }
     localRef.current = stream
     setLocal(stream)
     return stream
@@ -192,8 +224,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
       if (!me || stateRef.current.status !== 'idle') return
       const callId = crypto.randomUUID()
       setState({ status: 'outgoing', matchId, peer, video, callId, startedAt: null, note: null })
+      const my = gen.current
       try {
-        await getMedia(video)
+        if (!(await getMedia(video, my))) return
       } catch {
         toast('Allow microphone' + (video ? ' & camera' : '') + ' access to call', 'error')
         setState(idle)
@@ -219,7 +252,14 @@ export function CallProvider({ children }: { children: ReactNode }) {
         }),
         ch.on('call:decline', (p) => p.callId === callId && cleanup('Busy right now')),
       )
-      await ch.ready
+      if (!(await connected(ch.ready))) {
+        if (my === gen.current) {
+          toast('Couldn’t connect the call — check your connection.', 'error')
+          cleanup(null)
+        }
+        return
+      }
+      if (my !== gen.current) return
       const { error } = await supabase.from('messages').insert({
         match_id: matchId,
         sender_id: me,
@@ -230,6 +270,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
       if (error) {
         toast('Could not start the call', 'error')
         cleanup(null)
+        return
+      }
+      if (my !== gen.current) {
+        // hung up while the call was being placed: stop their phone ringing
+        const c = acquireMatchChannel(matchId, me)
+        c.send('call:cancel', { callId }).finally(() => c.release())
         return
       }
       timeout.current = setTimeout(() => {
@@ -277,8 +323,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
     ringer.current.stop()
     if (timeout.current) clearTimeout(timeout.current)
     setState((x) => ({ ...x, status: 'connecting' }))
+    const my = gen.current
     try {
-      await getMedia(s.video)
+      if (!(await getMedia(s.video, my))) return
     } catch {
       toast('Allow microphone' + (s.video ? ' & camera' : '') + ' access to answer', 'error')
       ch.send('call:decline', { callId: s.callId })
@@ -297,7 +344,10 @@ export function CallProvider({ children }: { children: ReactNode }) {
         ch.send('call:sdp', { callId, sdp: answer })
       }),
     )
-    await ch.ready
+    if (!(await connected(ch.ready)) || my !== gen.current) {
+      if (my === gen.current) cleanup('Couldn’t connect')
+      return
+    }
     ch.send('call:ready', { callId })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cleanup, toast])

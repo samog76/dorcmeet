@@ -15,12 +15,8 @@ const CORS = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
-// student addresses only: …@student.babcock.edu.ng
-const BABCOCK = /^[^\s@]+@student\.babcock\.edu\.ng$/i
-const CODE_TTL_MS = 10 * 60 * 1000
-const RESEND_AFTER_MS = 55 * 1000
-const MAX_SENDS_PER_HOUR = 5
-const MAX_ATTEMPTS = 5
+// student addresses only: …@student.babcock.edu.ng, plain local parts (no "+tag" aliases of one inbox)
+const BABCOCK = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?@student\.babcock\.edu\.ng$/
 
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
@@ -32,13 +28,6 @@ async function hashCode(email: string, code: string) {
   const bytes = new TextEncoder().encode(`${email}:${code}:${SERVICE_KEY}`)
   const digest = await crypto.subtle.digest('SHA-256', bytes)
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
-}
-
-function timingSafeEqual(a: string, b: string) {
-  if (a.length !== b.length) return false
-  let diff = 0
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
-  return diff === 0
 }
 
 function newCode() {
@@ -121,27 +110,15 @@ async function sendMail(to: string, code: string) {
   throw lastError
 }
 
-async function handleSend(email: string) {
+async function handleSend(email: string, ip: string) {
   if (!providers().length) return json(503, { error: 'not_configured' })
-  const now = Date.now()
-  const { data: row } = await admin.from('email_codes').select('*').eq('email', email).maybeSingle()
-  if (row && now - new Date(row.sent_at).getTime() < RESEND_AFTER_MS) {
-    return json(429, { error: 'wait', retry_in: Math.ceil((RESEND_AFTER_MS - (now - new Date(row.sent_at).getTime())) / 1000) })
-  }
-  const inWindow = row && now - new Date(row.window_start).getTime() < 3600_000
-  if (inWindow && row.sends_in_window >= MAX_SENDS_PER_HOUR) return json(429, { error: 'too_many' })
-
   const code = newCode()
-  const { error } = await admin.from('email_codes').upsert({
-    email,
-    code_hash: await hashCode(email, code),
-    expires_at: new Date(now + CODE_TTL_MS).toISOString(),
-    attempts: 0,
-    sent_at: new Date(now).toISOString(),
-    window_start: inWindow ? row.window_start : new Date(now).toISOString(),
-    sends_in_window: inWindow ? row.sends_in_window + 1 : 1,
-  })
+  // one atomic claim in the database: resend spacing, per-address and per-IP limits, and a daily budget
+  const { data: claim, error } = await admin.rpc('claim_email_send', { p_email: email, p_hash: await hashCode(email, code), p_ip: ip })
   if (error) return json(500, { error: 'store_failed' })
+  if (typeof claim === 'string' && claim.startsWith('wait:')) return json(429, { error: 'wait', retry_in: Number(claim.slice(5)) || 55 })
+  if (claim === 'busy') return json(503, { error: 'send_failed' })
+  if (claim !== 'ok') return json(429, { error: 'too_many' })
   try {
     await sendMail(email, code)
   } catch (e) {
@@ -152,20 +129,30 @@ async function handleSend(email: string) {
 }
 
 async function handleVerify(email: string, code: string) {
-  const { data: row } = await admin.from('email_codes').select('*').eq('email', email).maybeSingle()
-  if (!row || new Date(row.expires_at).getTime() < Date.now()) return json(400, { error: 'expired' })
-  if (row.attempts >= MAX_ATTEMPTS) return json(429, { error: 'locked' })
-  if (!timingSafeEqual(row.code_hash, await hashCode(email, code))) {
-    await admin.from('email_codes').update({ attempts: row.attempts + 1 }).eq('email', email)
-    return json(400, { error: 'wrong', remaining: MAX_ATTEMPTS - row.attempts - 1 })
-  }
-  await admin.from('email_codes').delete().eq('email', email)
+  // the attempt is counted before comparing, in one locked statement, so parallel guesses can't
+  // share an attempt: 5 tries per code and 15 wrong tries per address per day
+  const { data: result, error: checkError } = await admin.rpc('consume_email_code', { p_email: email, p_hash: await hashCode(email, code) })
+  if (checkError) return json(500, { error: 'store_failed' })
+  if (result === 'expired') return json(400, { error: 'expired' })
+  if (result === 'locked') return json(429, { error: 'locked' })
+  if (result !== 'ok') return json(400, { error: 'wrong', remaining: Number(String(result).split(':')[1]) || 0 })
 
   // first sign-in creates the account (the Babcock-only trigger still applies)
   const created = await admin.auth.admin.createUser({ email, email_confirm: true })
   if (created.error && !/already|exists|registered/i.test(created.error.message)) {
     console.error('create failed', created.error)
     return json(500, { error: 'create_failed' })
+  }
+  // dorcmeet never uses passwords. If someone pre-registered this address with a password (via the
+  // plain Supabase signup endpoint), proving the inbox here must not hand them the account: replace
+  // any password with a random one nobody knows.
+  if (created.error) {
+    const { data: uid } = await admin.rpc('user_id_for_email', { p_email: email })
+    if (uid) {
+      const scrub = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('')
+      const { error } = await admin.auth.admin.updateUserById(String(uid), { password: scrub })
+      if (error) console.error('password scrub failed', error)
+    }
   }
   const link = await admin.auth.admin.generateLink({ type: 'magiclink', email })
   if (link.error || !link.data.properties?.hashed_token) {
@@ -184,10 +171,12 @@ Deno.serve(async (req) => {
   } catch {
     return json(400, { error: 'bad_request' })
   }
-  const email = String(body.email ?? '').trim().toLowerCase()
-  if (!BABCOCK.test(email)) return json(400, { error: 'not_babcock' })
-  if (body.action === 'status') return json(200, { configured: providers().length > 0, providers: providers() })
-  if (body.action === 'send') return handleSend(email)
+  const email = String(body.email ?? '').normalize('NFKC').trim().toLowerCase()
+  if (email.length > 254 || !BABCOCK.test(email)) return json(400, { error: 'not_babcock' })
+  if (body.action === 'status') return json(200, { configured: providers().length > 0 })
+  // best effort: the first address the platform's proxy saw
+  const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim().slice(0, 64)
+  if (body.action === 'send') return handleSend(email, ip)
   if (body.action === 'verify') {
     const code = String(body.code ?? '').replace(/\D/g, '')
     if (code.length !== 6) return json(400, { error: 'wrong' })

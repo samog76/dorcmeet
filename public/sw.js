@@ -1,6 +1,6 @@
 // dorcmeet service worker: fast repeat loads and an offline screen.
 // Only same-origin GETs are handled; Supabase (data, realtime, auth) always goes to the network.
-const VERSION = 'dm-v8'
+const VERSION = 'dm-v9'
 const SHELL = ['/index.html', '/offline.html', '/manifest.json', '/icons/icon-192.png', '/icon.svg']
 
 self.addEventListener('install', (event) => {
@@ -28,7 +28,8 @@ self.addEventListener('fetch', (event) => {
       fetch(req)
         .then((res) => {
           const copy = res.clone()
-          if (res.ok || res.status === 404) caches.open(VERSION).then((c) => c.put('/index.html', copy))
+          // only a real page becomes the offline shell (never an error page)
+          if (res.ok && (res.headers.get('content-type') || '').includes('text/html')) caches.open(VERSION).then((c) => c.put('/index.html', copy))
           return res
         })
         .catch(async () => (await caches.match('/index.html')) || caches.match('/offline.html')),
@@ -97,7 +98,14 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
       const win = wins.find((w) => new URL(w.url).origin === self.location.origin)
-      if (win) return win.focus().then((w) => (w && 'navigate' in w ? w.navigate(url) : undefined))
+      if (win) {
+        // an open app routes in place (a full page load would drop a call in progress)
+        if (new URL(win.url).pathname.startsWith('/app')) {
+          win.postMessage({ type: 'dm:navigate', url: new URL(url).pathname + new URL(url).search })
+          return win.focus()
+        }
+        return win.focus().then((w) => (w && 'navigate' in w ? w.navigate(url) : undefined))
+      }
       return self.clients.openWindow(url)
     }),
   )

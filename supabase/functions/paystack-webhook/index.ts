@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
     const ok = await chargeSucceeded(d)
     if (!ok) return new Response('retry', { status: 500 }) // Paystack retries non-200s
   } else if (event.event === 'subscription.create') {
-    await saveSubscription(d, statusOf(d.status))
+    await saveSubscription(d, statusOf(d.status), true)
   } else if (event.event === 'subscription.not_renew') {
     await saveSubscription(d, 'non-renewing')
   } else if (event.event === 'subscription.disable') {
@@ -100,10 +100,16 @@ const cap = (s: unknown) => (typeof s === 'string' && s ? s[0].toUpperCase() + s
 
 /** Keep our copy of the subscription in step with Paystack (matched by the customer's email). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function saveSubscription(d: any, status: string) {
+async function saveSubscription(d: any, status: string, isCreate = false) {
   const email = d.customer?.email
   const { data: userId } = await admin.rpc('user_id_for_email', { p_email: email ?? '' })
   if (!userId) return console.error('subscription for unknown customer', d.subscription_code)
+  // a late event about an older subscription (after cancelling and subscribing again) must not
+  // overwrite the current one; only a create may replace the code
+  const { data: current } = await admin.from('subscriptions').select('subscription_code').eq('user_id', userId).maybeSingle()
+  if (!isCreate && current?.subscription_code && d.subscription_code && current.subscription_code !== d.subscription_code) {
+    return console.warn('stale subscription event ignored', d.subscription_code)
+  }
   const { data: plan } = d.plan?.plan_code ? await admin.from('plans').select('id').eq('paystack_plan_code', d.plan.plan_code).maybeSingle() : { data: null }
   const row: Record<string, unknown> = { user_id: userId, status, updated_at: new Date().toISOString() }
   if (plan) row.plan_id = plan.id

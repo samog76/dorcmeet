@@ -45,11 +45,14 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 
 type Sub = { endpoint: string; p256dh: string; auth: string; disguise: boolean; show_preview: boolean; last_sent_at: string | null }
 
+// only real browser push services (the database checks this too); never POST to arbitrary URLs
+const PUSH_HOST = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//
+
 /** Push one payload to each device; forgets devices the browser has thrown away. */
 async function deliver(subs: Sub[], payloadFor: (s: Sub) => Record<string, unknown>, ttl: number) {
   let sent = 0
   await Promise.all(
-    subs.map(async (s) => {
+    subs.filter((s) => PUSH_HOST.test(s.endpoint)).slice(0, 8).map(async (s) => {
       try {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payloadFor(s)), { TTL: ttl, urgency: 'high' })
         sent++
@@ -70,6 +73,8 @@ async function sendTest(userId: string) {
   if (!subs?.length) return json(200, { sent: 0, devices: 0 })
   // one test every 10 seconds per account is plenty
   if (subs.some((s) => s.last_sent_at && Date.now() - new Date(s.last_sent_at).getTime() < 10_000)) return json(429, { error: 'wait' })
+  // stamp before sending, so endpoints that fail can't be hammered with repeated tests
+  await admin.from('push_subscriptions').update({ last_sent_at: new Date().toISOString() }).eq('user_id', userId)
   const sent = await deliver(
     subs,
     (s) =>
@@ -94,7 +99,7 @@ Deno.serve(async (req) => {
     return sendTest(data.user.id)
   }
 
-  if (!timingSafeEqual(req.headers.get('x-hook-secret') ?? '', cfg.push_hook_secret)) return new Response('forbidden', { status: 401 })
+  if (!cfg.push_hook_secret || !timingSafeEqual(req.headers.get('x-hook-secret') ?? '', cfg.push_hook_secret)) return new Response('forbidden', { status: 401 })
   if (typeof body.test_user_id === 'string') return sendTest(body.test_user_id)
 
   const { message_id } = body

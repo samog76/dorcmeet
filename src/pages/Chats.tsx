@@ -67,7 +67,7 @@ export default function Chats() {
                     className="flex w-[72px] shrink-0 flex-col items-center gap-[7px]"
                   >
                     <span className="relative rounded-full p-[3px] shadow-[inset_0_0_0_1.5px_#FF6B5B,0_0_18px_-4px_#FF6B5B]">
-                      <Avatar profile={m.peer} size={64} vt />
+                      <Avatar profile={m.peer} size={64} vt blur={discreet} />
                       {m.via_crush && <StarFour size={16} weight="fill" className="absolute -right-0.5 -top-0.5 text-ember-300" />}
                     </span>
                     <span className="w-full truncate text-center text-[13px] font-medium">{discreet ? m.peer.alias || displayName(m.peer) : displayName(m.peer)}</span>

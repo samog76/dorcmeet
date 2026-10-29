@@ -13,7 +13,7 @@ const CORS = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
-const ALLOWED_RETURN = [/^https:\/\/(www\.)?dorcmeet\.com$/, /^https:\/\/dorcmeet\.onrender\.com$/, /^http:\/\/localhost:\d+$/]
+const ALLOWED_RETURN = [/^https:\/\/(www\.)?dorcmeet\.com$/, /^https:\/\/dorcmeet\.onrender\.com$/, ...(Deno.env.get('ALLOW_LOCALHOST') ? [/^http:\/\/localhost:\d+$/] : [])]
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -101,7 +101,7 @@ async function verify(userId: string, reference: string) {
   if (!res.ok) return json(502, { error: 'paystack_failed' })
   const tx = res.body.data
   if (tx.status !== 'success') return json(200, { status: tx.status })
-  if (tx.currency !== 'NGN' || tx.amount < pay.amount_kobo) {
+  if (tx.currency !== 'NGN' || !(Number(tx.amount) >= pay.amount_kobo)) {
     console.error('amount/currency mismatch', reference, tx.amount, tx.currency)
     return json(400, { error: 'mismatch' })
   }

@@ -135,7 +135,7 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
                   {(profile.first_name || profile.alias || '?')[0]}
                 </span>
               )}
-              {profile.blur_photos && profile.photos.length > 0 && (
+              {profile.blur_photos && (
                 <div className="absolute inset-0 grid place-items-center">
                   <span className="tag-neutral bg-ink/50 backdrop-blur"><EyeSlash size={14} /> Photos reveal when you connect</span>
                 </div>
