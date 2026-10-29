@@ -2,6 +2,7 @@ import { motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { naira } from '../../lib/plus'
+import { PLAN_LABEL } from '../../lib/admin'
 import { ago } from '../../lib/util'
 import { Spinner } from '../../components/Spinner'
 import { Empty } from '../../components/Empty'
@@ -9,7 +10,7 @@ import { Mini } from './Reports'
 
 interface Row {
   reference: string
-  plan_id: string
+  plan_id: string | null
   amount_kobo: number
   status: 'pending' | 'success' | 'failed'
   paid_at: string | null
@@ -19,6 +20,7 @@ interface Row {
   first_name: string
   email: string
   photo: string | null
+  by_admin: boolean
 }
 
 export default function Payments() {
@@ -73,11 +75,11 @@ export default function Payments() {
             <motion.li key={r.reference} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 10) * 0.03 }} className="card flex items-center gap-3 p-3">
               <Mini id={r.user_id} name={r.first_name} photo={r.photo} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{r.first_name || 'No name yet'} <span className="font-normal text-mist">· {r.plan_id}</span></p>
+                <p className="truncate font-semibold">{r.first_name || 'No name yet'} <span className="font-normal text-mist">· {PLAN_LABEL[r.plan_id ?? 'custom'] ?? r.plan_id}{r.by_admin ? ' · given by admin' : ''}</span></p>
                 <p className="truncate text-xs text-mist">{r.email} · {r.reference}</p>
               </div>
               <div className="shrink-0 text-right">
-                <p className="font-semibold tabular-nums">{naira(r.amount_kobo)}</p>
+                <p className="font-semibold tabular-nums">{r.by_admin ? <span className="text-gold">Comp</span> : naira(r.amount_kobo)}</p>
                 <p className={`text-xs ${r.status === 'success' ? 'text-mint' : 'text-mist'}`}>{r.status === 'success' ? `paid ${ago(r.paid_at!)}` : `${r.status} · ${ago(r.created_at)}`}</p>
               </div>
             </motion.li>

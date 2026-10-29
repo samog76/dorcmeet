@@ -15,7 +15,7 @@ const RESEND_AFTER = 60
 function friendly(message: string) {
   if (/rate limit|too many|security purposes/i.test(message)) return 'Too many codes requested. Wait a minute and try again.'
   if (/expired|invalid/i.test(message)) return 'That code is wrong or has expired. Check the latest email or resend.'
-  if (/database error|babcock/i.test(message)) return 'Only Babcock University email addresses can join dorcmeet.'
+  if (/database error|babcock/i.test(message)) return 'Only Babcock student emails (@student.babcock.edu.ng) can join dorcmeet.'
   return message
 }
 
@@ -42,7 +42,7 @@ export default function Auth() {
 
   const sendCode = async () => {
     if (!valid) {
-      setError('Use your Babcock University email address.')
+      setError('Use your Babcock student email (@student.babcock.edu.ng).')
       return
     }
     setError(null)
@@ -165,7 +165,7 @@ export default function Auth() {
                     <AnimatePresence>
                       {typedDomain && !valid && (
                         <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="mt-2 text-[13px] text-ember-300">
-                          Only @babcock.edu.ng addresses can join.
+                          Use your student email — it ends in @student.babcock.edu.ng.
                         </motion.p>
                       )}
                     </AnimatePresence>

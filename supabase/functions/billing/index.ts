@@ -4,6 +4,7 @@
 //   cancel:   turns off auto-renew (Plus already paid for stays until it runs out)
 //   resume:   turns it back on before the paid month ends
 //   card:     a Paystack link where the student can change the card used for auto-renew
+//   admin_cancel: an admin turns off a student's auto-renew (from the admin dashboard)
 // Secret: PAYSTACK_SECRET_KEY (sk_test_... or sk_live_...)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4'
 
@@ -163,7 +164,7 @@ Deno.serve(async (req) => {
   const user = auth?.user
   if (!user?.email) return json(401, { error: 'sign_in' })
 
-  let body: { action?: string; plan?: string; reference?: string; origin?: string }
+  let body: { action?: string; plan?: string; reference?: string; origin?: string; target?: string }
   try {
     body = await req.json()
   } catch {
@@ -176,5 +177,12 @@ Deno.serve(async (req) => {
   if (body.action === 'cancel') return cancel(user.id)
   if (body.action === 'resume') return resume(user.id)
   if (body.action === 'card') return cardLink(user.id)
+  if (body.action === 'admin_cancel') {
+    const { data: isAdmin } = await admin.from('admins').select('user_id').eq('user_id', user.id).maybeSingle()
+    if (!isAdmin) return json(403, { error: 'not_allowed' })
+    const res = await cancel(String(body.target ?? ''))
+    if (res.status === 200) await admin.from('admin_actions').insert({ admin_id: user.id, action: 'renew_cancelled', target_user: body.target })
+    return res
+  }
   return json(400, { error: 'bad_action' })
 })

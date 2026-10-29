@@ -15,7 +15,8 @@ const CORS = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
-const BABCOCK = /^[^\s@]+@([a-z0-9-]+\.)*babcock\.edu\.ng$/i
+// student addresses only: …@student.babcock.edu.ng
+const BABCOCK = /^[^\s@]+@student\.babcock\.edu\.ng$/i
 const CODE_TTL_MS = 10 * 60 * 1000
 const RESEND_AFTER_MS = 55 * 1000
 const MAX_SENDS_PER_HOUR = 5
@@ -56,15 +57,15 @@ function providers(): Provider[] {
 }
 
 function emailHtml(code: string) {
-  const digits = code.split('').map((d) => `<td style="width:44px;height:56px;background:#201C32;border-radius:12px;font:700 30px/56px Georgia,serif;color:#ffffff;text-align:center">${d}</td>`).join('<td style="width:8px"></td>')
-  return `<!doctype html><html><body style="margin:0;background:#0B0A12;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0B0A12;padding:32px 16px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#181526;border:1px solid #2A2540;border-radius:24px;padding:32px">
-<tr><td style="font:italic 28px Georgia,serif;color:#ffffff">dorc<span style="color:#FF8F6B">meet</span></td></tr>
-<tr><td style="padding-top:20px;font-size:16px;line-height:24px;color:#C9C4DE">Here’s your sign-in code. It expires in 10 minutes.</td></tr>
+  const digits = code.split('').map((d) => `<td style="width:44px;height:56px;background:#36262A;border-radius:12px;font:700 30px/56px Georgia,serif;color:#FFF4EA;text-align:center">${d}</td>`).join('<td style="width:8px"></td>')
+  return `<!doctype html><html><body style="margin:0;background:#1F1517;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#1F1517;padding:32px 16px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#2C1F21;border:1px solid #433632;border-radius:24px;padding:32px">
+<tr><td style="font:italic 28px Georgia,serif;color:#FFF4EA">dorc<span style="color:#FF8F6B">meet</span></td></tr>
+<tr><td style="padding-top:20px;font-size:16px;line-height:24px;color:#E0CFC2">Here’s your sign-in code. It expires in 10 minutes.</td></tr>
 <tr><td style="padding-top:24px"><table role="presentation" cellpadding="0" cellspacing="0" align="center"><tr>${digits}</tr></table></td></tr>
-<tr><td style="padding-top:24px;font-size:13px;line-height:20px;color:#8D87A8">If you didn’t try to sign in, you can ignore this email. Never share this code with anyone.</td></tr>
-<tr><td style="padding-top:16px;border-top:1px solid #2A2540;font-size:12px;line-height:18px;color:#6E6889">This is an automated message from a no-reply address. Replies are not received.</td></tr>
+<tr><td style="padding-top:24px;font-size:13px;line-height:20px;color:#9E897C">If you didn’t try to sign in, you can ignore this email. Never share this code with anyone.</td></tr>
+<tr><td style="padding-top:16px;border-top:1px solid #433632;font-size:12px;line-height:18px;color:#7C695E">This is an automated message from a no-reply address. Replies are not received.</td></tr>
 </table></td></tr></table></body></html>`
 }
 

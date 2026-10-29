@@ -43,7 +43,29 @@ export interface AdminUser {
   created_at: string
   reports_against: number
   matches: number
+  plus_until: string | null
+  /** free, weekly, monthly, monthly_auto, or custom (an admin-set end date) */
+  plan: string
+  plan_by_admin: boolean
+  renew_status: string | null
   total: number
+}
+
+export type PlanChoice = 'free' | 'weekly' | 'monthly' | 'custom'
+export const PLAN_LABEL: Record<string, string> = {
+  free: 'Free',
+  weekly: 'Weekly',
+  monthly: 'Monthly',
+  monthly_auto: 'Monthly · auto-renew',
+  custom: 'Custom',
+}
+export const RENEW_LABEL: Record<string, string> = {
+  active: 'Auto-renew on',
+  attention: 'Renewal failed',
+  'non-renewing': 'Auto-renew off',
+  pending: 'Auto-renew starting',
+  cancelled: 'Auto-renew cancelled',
+  completed: 'Auto-renew ended',
 }
 
 export interface AdminReport {
@@ -91,6 +113,13 @@ export const adminApi = {
   resolveReport: async (report: string, outcome: 'dismissed' | 'actioned', note = '') =>
     unwrap(await supabase.rpc('admin_resolve_report', { report, outcome, note })),
   grant: async (email: string) => unwrap(await supabase.rpc('admin_grant', { p_email: email })),
+  setPlus: async (target: string, plan: PlanChoice, until: string | null, note = '') =>
+    unwrap<string | null>(await supabase.rpc('admin_set_plus', { target, p_plan: plan, p_until: until, note })),
+  /** turns off a student's Paystack auto-renew (Plus they've paid for stays) */
+  cancelRenew: async (target: string) => {
+    const { error } = await supabase.functions.invoke('billing', { body: { action: 'admin_cancel', target } })
+    if (error) throw new Error('Couldn’t turn off their auto-renew. Try again.')
+  },
 }
 
 export const ACTION_LABELS: Record<string, string> = {
@@ -100,4 +129,7 @@ export const ACTION_LABELS: Record<string, string> = {
   report_actioned: 'Actioned report on',
   grant_admin: 'Made admin',
   remove_hangout: 'Removed hangout by',
+  plus_set: 'Changed the plan of',
+  plus_removed: 'Ended Plus for',
+  renew_cancelled: 'Turned off auto-renew for',
 }

@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
   const signature = req.headers.get('x-paystack-signature') ?? ''
   if (!timingSafeEqual(await hmacSha512(secret, raw), signature)) return new Response('bad signature', { status: 401 })
 
-  // deno-lint-ignore no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let event: { event?: string; data?: any }
   try {
     event = JSON.parse(raw)
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
 
 const statusOf = (s: unknown) => (s === 'non-renewing' ? 'non-renewing' : s === 'attention' ? 'attention' : s === 'cancelled' ? 'cancelled' : s === 'complete' || s === 'completed' ? 'completed' : 'active')
 
-// deno-lint-ignore no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function chargeSucceeded(d: any) {
   const { reference, amount = 0, currency } = d
   let { data: pay } = await admin.from('payments').select('amount_kobo, status, plan_id, user_id').eq('reference', reference).maybeSingle()
@@ -99,7 +99,7 @@ async function chargeSucceeded(d: any) {
 const cap = (s: unknown) => (typeof s === 'string' && s ? s[0].toUpperCase() + s.slice(1) : 'Card')
 
 /** Keep our copy of the subscription in step with Paystack (matched by the customer's email). */
-// deno-lint-ignore no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function saveSubscription(d: any, status: string) {
   const email = d.customer?.email
   const { data: userId } = await admin.rpc('user_id_for_email', { p_email: email ?? '' })

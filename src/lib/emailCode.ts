@@ -14,7 +14,7 @@ async function call(body: Record<string, string>): Promise<{ data?: Record<strin
 }
 
 const MESSAGES: Record<string, string> = {
-  not_babcock: 'Only Babcock University email addresses can join dorcmeet.',
+  not_babcock: 'Use your Babcock student email — it ends in @student.babcock.edu.ng.',
   too_many: 'Too many codes requested. Try again in an hour.',
   send_failed: 'We couldn’t send the email just now. Try again in a minute.',
   expired: 'That code has expired. Send a new one.',

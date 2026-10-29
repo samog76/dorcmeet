@@ -1,8 +1,9 @@
-import { ArrowCounterClockwise, Prohibit, SealCheck, ShieldCheck } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowsClockwise, CrownSimple, Prohibit, SealCheck, ShieldCheck } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import type { Profile } from '../../lib/types'
-import { adminApi } from '../../lib/admin'
+import { PLAN_LABEL, RENEW_LABEL, adminApi, type PlanChoice } from '../../lib/admin'
+import { isPlus, naira } from '../../lib/plus'
 import { ago } from '../../lib/util'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
@@ -66,6 +67,8 @@ export function UserSheet({ userId, email, onClose, onChanged }: { userId: strin
           )}
           <ProfileDetails profile={p} />
 
+          <PlanPanel profile={p} onChanged={(until) => { setP({ ...p, plus_until: until }); onChanged() }} />
+
           {p.id !== session?.user.id && (
             <div className="rounded-3xl border border-line bg-cream/[0.03] p-4">
               <p className="font-semibold">Moderation</p>
@@ -89,5 +92,128 @@ export function UserSheet({ userId, email, onClose, onChanged }: { userId: strin
         </div>
       )}
     </Sheet>
+  )
+}
+
+interface PayRow { reference: string; plan_id: string | null; amount_kobo: number; status: string; paid_at: string | null; created_at: string; plus_until: string | null; granted_by: string | null }
+interface SubRow { status: string; next_payment_at: string | null; card: string | null }
+
+const CHOICES: { id: PlanChoice; label: string; hint: string }[] = [
+  { id: 'free', label: 'Free', hint: 'Ends Plus now' },
+  { id: 'weekly', label: '+ Week', hint: 'Adds 7 days' },
+  { id: 'monthly', label: '+ Month', hint: 'Adds 30 days' },
+  { id: 'custom', label: 'Custom', hint: 'Pick the end date' },
+]
+const fmt = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+
+/** What plan a student is on, their payment history, and a manual override. */
+function PlanPanel({ profile, onChanged }: { profile: Profile; onChanged: (until: string | null) => void }) {
+  const toast = useToast()
+  const [pays, setPays] = useState<PayRow[] | null>(null)
+  const [sub, setSub] = useState<SubRow | null>(null)
+  const [choice, setChoice] = useState<PlanChoice>('monthly')
+  const [date, setDate] = useState(() => new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10))
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const active = isPlus(profile)
+
+  const load = () => {
+    supabase.from('payments').select('reference, plan_id, amount_kobo, status, paid_at, created_at, plus_until, granted_by').eq('user_id', profile.id).eq('status', 'success').order('paid_at', { ascending: false }).limit(6).then(({ data }) => setPays((data ?? []) as PayRow[]))
+    supabase.from('subscriptions').select('status, next_payment_at, card').eq('user_id', profile.id).maybeSingle().then(({ data }) => setSub(data as SubRow | null))
+  }
+  useEffect(load, [profile.id])
+
+  const current = active ? (pays?.[0] ? PLAN_LABEL[pays[0].plan_id ?? 'custom'] ?? pays[0].plan_id : 'Plus') : 'Free'
+  const renewing = sub && ['active', 'attention'].includes(sub.status)
+
+  const apply = async () => {
+    const until = choice === 'custom' ? new Date(`${date}T23:59:00`).toISOString() : null
+    const what = choice === 'free' ? 'end their Plus now' : choice === 'custom' ? `give them Plus until ${fmt(until!)}` : `add ${choice === 'weekly' ? '7' : '30'} days of Plus`
+    if (!confirm(`${profile.first_name || 'This student'}: ${what}?${choice === 'free' && renewing ? ' Their card auto-renew is still on — turn it off below too, or they’ll be charged again.' : ''}`)) return
+    setBusy(true)
+    try {
+      const newUntil = await adminApi.setPlus(profile.id, choice, until, note.trim())
+      toast(choice === 'free' ? 'Plus ended' : `Plus until ${fmt(newUntil!)}`, 'success')
+      setNote('')
+      onChanged(choice === 'free' ? new Date().toISOString() : newUntil)
+      load()
+    } catch (e) {
+      toast((e as Error).message, 'error')
+    }
+    setBusy(false)
+  }
+
+  const stopRenew = async () => {
+    if (!confirm('Turn off their auto-renew? Paystack won’t charge their card again; Plus they’ve paid for stays.')) return
+    setBusy(true)
+    try {
+      await adminApi.cancelRenew(profile.id)
+      toast('Their auto-renew is off', 'success')
+      load()
+    } catch (e) {
+      toast((e as Error).message, 'error')
+    }
+    setBusy(false)
+  }
+
+  return (
+    <div className="rounded-card bg-surface p-4 shadow-[inset_0_0_0_1px_rgba(255,236,220,.06)]">
+      <div className="flex items-start gap-3">
+        <CrownSimple size={22} weight={active ? 'fill' : 'regular'} className={`mt-0.5 shrink-0 ${active ? 'text-gold' : 'text-dusk-500'}`} />
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">Plan: {current}</p>
+          <p className="mt-0.5 text-[13px] text-dusk-500">
+            {active ? `Plus until ${fmt(profile.plus_until!)}` : profile.plus_until ? `Plus ended ${fmt(profile.plus_until)}` : 'Never had Plus'}
+            {pays?.[0]?.granted_by && active ? ' · set by an admin' : ''}
+          </p>
+          {sub && (
+            <p className={`mt-1 flex items-center gap-1 text-[13px] ${sub.status === 'attention' ? 'text-ember-300' : 'text-dusk-400'}`}>
+              <ArrowsClockwise size={13} /> {RENEW_LABEL[sub.status] ?? sub.status}
+              {renewing && sub.next_payment_at ? ` · next charge ${fmt(sub.next_payment_at)}` : ''}{sub.card ? ` · ${sub.card}` : ''}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {pays && pays.length > 0 && (
+        <ul className="mt-3 divide-y divide-cream/[0.06] text-[13px]">
+          {pays.map((y) => (
+            <li key={y.reference} className="flex items-center justify-between gap-3 py-1.5">
+              <span className="truncate text-dusk-300">{PLAN_LABEL[y.plan_id ?? 'custom'] ?? y.plan_id}{y.granted_by ? ' · admin' : ''}</span>
+              <span className="shrink-0 tabular-nums text-dusk-500">{y.granted_by ? 'comp' : naira(y.amount_kobo)} · {y.paid_at && fmt(y.paid_at)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <p className="mb-2 mt-4 text-[10px] uppercase tracking-[0.12em] text-dusk-500">Change plan</p>
+      <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Change plan">
+        {CHOICES.map((c) => (
+          <button
+            key={c.id}
+            role="radio"
+            aria-checked={choice === c.id}
+            onClick={() => setChoice(c.id)}
+            title={c.hint}
+            className={`h-9 rounded-[12px] text-[13px] font-medium transition ${choice === c.id ? 'bg-ember-grad text-cocoa' : 'text-dusk-300 shadow-[inset_0_0_0_1px_rgba(255,236,220,.12)] hover:bg-cream/[0.04]'}`}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-xs text-dusk-500">
+        {CHOICES.find((c) => c.id === choice)!.hint}
+        {(choice === 'weekly' || choice === 'monthly') && (active ? ', on top of their current Plus.' : ', starting now.')}
+      </p>
+      {choice === 'custom' && (
+        <input type="date" className="input mt-2 h-10" value={date} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} aria-label="Plus ends on" />
+      )}
+      <input className="input mt-2 h-10" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Reason, for the audit log (optional)" maxLength={200} />
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button className="btn-primary h-10 flex-1" disabled={busy} onClick={apply}>{busy ? 'Saving…' : 'Apply'}</button>
+        {renewing && <button className="btn-ghost h-10 px-3.5 text-[13px] text-ember-300" disabled={busy} onClick={stopRenew}>Turn off their auto-renew</button>}
+      </div>
+      <p className="mt-2 text-[11px] text-dusk-600">Manual changes are free (₦0), show as “given by admin” in Payments, and go in the audit log.</p>
+    </div>
   )
 }

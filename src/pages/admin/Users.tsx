@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
-import { MagnifyingGlass, Prohibit, ShieldCheck, UserPlus } from '@phosphor-icons/react'
+import { ArrowsClockwise, CrownSimple, MagnifyingGlass, Prohibit, ShieldCheck, UserPlus, WarningCircle } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { adminApi, type AdminUser } from '../../lib/admin'
+import { PLAN_LABEL, adminApi, type AdminUser } from '../../lib/admin'
 import { ago, isOnline, timeAgo } from '../../lib/util'
 import { useToast } from '../../context/ToastContext'
 import { Sheet } from '../../components/Sheet'
@@ -17,7 +17,28 @@ const FILTERS = [
   { id: 'suspended', label: 'Suspended' },
   { id: 'incomplete', label: 'Setup unfinished' },
   { id: 'admins', label: 'Admins' },
+  { id: 'plus', label: 'Plus' },
+  { id: 'free', label: 'Free' },
+  { id: 'auto', label: 'Auto-renew' },
 ]
+
+/** The plan a student is on, as a small tag: free, the pass they bought, or an admin-set one. */
+export function PlanBadge({ plan, byAdmin, renew, until }: { plan: string; byAdmin?: boolean; renew?: string | null; until?: string | null }) {
+  if (plan === 'free') return <span className="text-xs text-dusk-500">Free</span>
+  const renewing = renew === 'active' || renew === 'attention'
+  return (
+    <span className="inline-flex flex-col items-start gap-0.5">
+      <span className="tag-gold gap-1 whitespace-nowrap px-2 py-0.5 text-[11px]">
+        <CrownSimple size={11} weight="fill" /> {PLAN_LABEL[plan] ?? plan}
+        {byAdmin && <span className="text-gold-200/70">· admin</span>}
+      </span>
+      <span className="flex items-center gap-1 text-[11px] text-dusk-500">
+        {renew === 'attention' ? <WarningCircle size={11} className="text-ember" /> : renewing ? <ArrowsClockwise size={11} className="text-gold" /> : null}
+        {renew === 'attention' ? 'renewal failed' : until && `${renewing ? 'renews' : 'until'} ${new Date(until).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`}
+      </span>
+    </span>
+  )
+}
 
 export default function Users() {
   const toast = useToast()
@@ -102,6 +123,7 @@ export default function Users() {
                 <tr>
                   <th className="px-4 py-3 font-semibold">Student</th>
                   <th className="px-4 py-3 font-semibold">Course</th>
+                  <th className="px-4 py-3 font-semibold">Plan</th>
                   <th className="px-4 py-3 font-semibold">Last seen</th>
                   <th className="px-4 py-3 text-right font-semibold">Connections</th>
                   <th className="px-4 py-3 text-right font-semibold">Reports</th>
@@ -121,6 +143,7 @@ export default function Users() {
                       </div>
                     </td>
                     <td className="px-4 py-3 text-mist">{[u.level && `${u.level}L`, u.department].filter(Boolean).join(' · ') || '—'}</td>
+                    <td className="px-4 py-3"><PlanBadge plan={u.plan} byAdmin={u.plan_by_admin} renew={u.renew_status} until={u.plus_until} /></td>
                     <td className="px-4 py-3">{isOnline(u) ? <span className="text-mint">Online</span> : <span className="text-mist">{ago(u.last_seen)}</span>}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{u.matches}</td>
                     <td className={`px-4 py-3 text-right tabular-nums ${u.reports_against ? 'font-semibold text-ember' : 'text-mist'}`}>{u.reports_against}</td>
@@ -142,6 +165,7 @@ export default function Users() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold">{u.first_name || 'No name yet'} {u.is_admin && <ShieldCheck size={14} className="inline text-gold" />}</p>
                     <p className="truncate text-xs text-mist">{u.email}</p>
+                    {u.plan !== 'free' && <div className="mt-1"><PlanBadge plan={u.plan} byAdmin={u.plan_by_admin} renew={u.renew_status} /></div>}
                   </div>
                   <div className="shrink-0 text-right text-xs">
                     {u.suspended ? <p className="font-semibold text-ember">Suspended</p> : isOnline(u) ? <p className="text-mint">Online</p> : <p className="text-mist">{timeAgo(u.last_seen)}</p>}
