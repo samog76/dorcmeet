@@ -92,7 +92,7 @@ export function Sheet({ open, onClose, title, children, wide }: Props) {
           <motion.div
             ref={panel}
             tabIndex={-1}
-            className={`relative z-10 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-card bg-surface px-5 pb-[calc(var(--safe-bottom)+28px)] pt-2.5 shadow-[0_-20px_60px_rgba(20,6,4,.5),inset_0_1px_0_rgba(255,236,220,.06)] outline-none sm:rounded-card sm:p-6 sm:shadow-card ${
+            className={`relative z-10 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-card bg-surface px-5 pb-[calc(var(--safe-bottom)+28px)] pt-2.5 shadow-[0_-20px_60px_rgba(20,6,4,.5),inset_0_1px_0_rgba(255,236,220,.06)] outline-none focus-visible:outline-none sm:rounded-card sm:p-6 sm:shadow-card ${
               wide ? 'sm:max-w-2xl' : 'sm:max-w-md'
             }`}
             {...motionProps}

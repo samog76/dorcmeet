@@ -54,6 +54,34 @@ export function BasicsFields({ d, set }: { d: Draft; set: SetDraft }) {
 
 const CAMPUS_ICON = { main: Buildings, iperu: Scales }
 
+/** Main campus or Iperu, as two cards. Shared by onboarding, Me > Edit and the one-time prompt. */
+export function CampusPicker({ value, onPick }: { value: CampusId | null; onPick: (c: CampusId) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Campus">
+      {(Object.keys(CAMPUSES) as CampusId[]).map((c) => {
+        const on = value === c
+        const Icon = CAMPUS_ICON[c]
+        return (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onPick(c)}
+            className={`flex items-center gap-2.5 rounded-[14px] bg-surface px-3 py-3 text-left transition-[box-shadow,color] duration-[250ms] active:scale-[.98] ${on ? 'shadow-[inset_0_0_0_1px_#FF6B5B]' : 'shadow-[inset_0_0_0_1px_rgba(255,236,220,.12)]'}`}
+          >
+            <Icon size={22} weight={on ? 'fill' : 'regular'} className={`shrink-0 ${on ? 'text-ember' : 'text-dusk-400'}`} />
+            <span className="min-w-0">
+              <span className={`block font-medium ${on ? 'text-ember' : ''}`}>{CAMPUSES[c].name}</span>
+              <span className="block truncate text-xs text-dusk-500">{CAMPUSES[c].town}{c === 'iperu' ? ' · Law' : ''}</span>
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export function CampusFields({ d, set }: { d: Draft; set: SetDraft }) {
   const halls = hallsFor(d.campus, d.gender)
   const pickCampus = (c: CampusId) => set({ campus: c, hall: d.hall && hallsFor(c, d.gender).includes(d.hall) ? d.hall : null })
@@ -61,28 +89,7 @@ export function CampusFields({ d, set }: { d: Draft; set: SetDraft }) {
     <div className="flex flex-col gap-4">
       <div>
         <span className="label">Which campus are you on?</span>
-        <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Campus">
-          {(Object.keys(CAMPUSES) as CampusId[]).map((c) => {
-            const on = d.campus === c
-            const Icon = CAMPUS_ICON[c]
-            return (
-              <button
-                key={c}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => pickCampus(c)}
-                className={`flex items-center gap-2.5 rounded-[14px] bg-surface px-3 py-3 text-left transition-[box-shadow,color] duration-[250ms] active:scale-[.98] ${on ? 'shadow-[inset_0_0_0_1px_#FF6B5B]' : 'shadow-[inset_0_0_0_1px_rgba(255,236,220,.12)]'}`}
-              >
-                <Icon size={22} weight={on ? 'fill' : 'regular'} className={`shrink-0 ${on ? 'text-ember' : 'text-dusk-400'}`} />
-                <span className="min-w-0">
-                  <span className={`block font-medium ${on ? 'text-ember' : ''}`}>{CAMPUSES[c].name}</span>
-                  <span className="block truncate text-xs text-dusk-500">{CAMPUSES[c].town}{c === 'iperu' ? ' · Law' : ''}</span>
-                </span>
-              </button>
-            )
-          })}
-        </div>
+        <CampusPicker value={d.campus} onPick={pickCampus} />
       </div>
       <div>
         <span className="label">Level</span>

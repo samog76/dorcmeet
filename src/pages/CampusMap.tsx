@@ -152,7 +152,6 @@ export default function CampusMap() {
       list.push({ id: 'me', lat: fix.lat, lng: fix.lng, smooth: true, node: <MeDot /> })
     }
     return list
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [byPlace, hangoutsBySpot, fix, locating, sharing, discreet])
 
   const hot = useMemo(() => [...byPlace.keys(), ...(place ? [place.id] : [])], [byPlace, place])

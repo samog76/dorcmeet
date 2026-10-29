@@ -10,6 +10,7 @@ import { Avatar } from './Avatar'
 import { LogoMark, Wordmark } from './Logo'
 import { Aurora } from './Aurora'
 import { InstallBanner } from './InstallSheet'
+import { CampusPrompt } from './CampusPrompt'
 import { spring } from '../lib/motion'
 import { kindFor, withViewTransition } from '../lib/viewTransition'
 import { useShareSpot } from '../hooks/useShareSpot'
@@ -185,6 +186,7 @@ export function AppShell() {
           </div>
         )}
         {!immersive && <InstallBanner />}
+        <CampusPrompt />
 
         {/* phone tab bar: floats 22px above the bottom, an indicator line springs between tabs */}
         {!immersive && (
