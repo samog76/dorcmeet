@@ -85,3 +85,10 @@ export async function syncPush(previews?: boolean) {
   const sub = await currentSubscription()
   if (sub) await save(sub).catch(() => {})
 }
+
+/** Ask the server to ping every device on this account. */
+export async function sendTestPush(): Promise<'sent' | 'none' | 'wait' | 'error'> {
+  const { data, error } = await supabase.functions.invoke('push-send', { body: { test: true } })
+  if (error) return (error as { context?: Response }).context?.status === 429 ? 'wait' : 'error'
+  return (data as { sent?: number })?.sent ? 'sent' : 'none'
+}

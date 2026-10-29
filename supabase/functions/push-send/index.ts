@@ -1,6 +1,10 @@
 // Sends Web Push notifications for a new message. Called by the on_message_push database trigger
 // (pg_net) with a shared secret; keys come from Vault via push_config().
 //
+// Test pushes: a signed-in user can send { test: true } with their own access token to ping their
+// own devices (the "Send test notification" button); the hook secret plus { test_user_id } does the
+// same for one account from the database.
+//
 // Privacy: by default a notification only says "You have a new message". Devices that turned on
 // previews get the sender's name and text; devices installed with the disguised Planner icon get
 // "You have a new note" and open into the planner.
@@ -32,12 +36,68 @@ function timingSafeEqual(a: string, b: string) {
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+}
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'content-type': 'application/json' } })
+
+type Sub = { endpoint: string; p256dh: string; auth: string; disguise: boolean; show_preview: boolean; last_sent_at: string | null }
+
+/** Push one payload to each device; forgets devices the browser has thrown away. */
+async function deliver(subs: Sub[], payloadFor: (s: Sub) => Record<string, unknown>, ttl: number) {
+  let sent = 0
+  await Promise.all(
+    subs.map(async (s) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payloadFor(s)), { TTL: ttl, urgency: 'high' })
+        sent++
+        await admin.from('push_subscriptions').update({ last_sent_at: new Date().toISOString() }).eq('endpoint', s.endpoint)
+      } catch (e) {
+        const status = (e as { statusCode?: number }).statusCode
+        // the browser threw this subscription away (uninstalled, permission revoked): forget it
+        if (status === 404 || status === 410) await admin.from('push_subscriptions').delete().eq('endpoint', s.endpoint)
+        else console.error('push failed', status, (e as Error).message)
+      }
+    }),
+  )
+  return sent
+}
+
+async function sendTest(userId: string) {
+  const { data: subs } = await admin.from('push_subscriptions').select('*').eq('user_id', userId)
+  if (!subs?.length) return json(200, { sent: 0, devices: 0 })
+  // one test every 10 seconds per account is plenty
+  if (subs.some((s) => s.last_sent_at && Date.now() - new Date(s.last_sent_at).getTime() < 10_000)) return json(429, { error: 'wait' })
+  const sent = await deliver(
+    subs,
+    (s) =>
+      s.disguise
+        ? { title: 'Planner', body: 'Test reminder — notifications are working', icon: '/icons/planner-192.png', url: '/app/me?disguise=1', tag: 'test', test: true }
+        : { title: 'dorcmeet', body: 'Notifications are working ✓ You’ll hear about new messages and calls here.', icon: '/icons/icon-192.png', url: '/app/me', tag: 'test', test: true },
+    600,
+  )
+  return json(200, { sent, devices: subs.length })
+}
+
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return new Response('method', { status: 405 })
   const cfg = await getConfig()
-  if (!timingSafeEqual(req.headers.get('x-hook-secret') ?? '', cfg.push_hook_secret)) return new Response('forbidden', { status: 401 })
+  const body = await req.json().catch(() => ({}))
 
-  const { message_id } = await req.json().catch(() => ({}))
+  if (body.test === true) {
+    const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
+    const { data } = await admin.auth.getUser(token)
+    if (!data.user) return json(401, { error: 'signed_out' })
+    return sendTest(data.user.id)
+  }
+
+  if (!timingSafeEqual(req.headers.get('x-hook-secret') ?? '', cfg.push_hook_secret)) return new Response('forbidden', { status: 401 })
+  if (typeof body.test_user_id === 'string') return sendTest(body.test_user_id)
+
+  const { message_id } = body
   const { data: msg } = await admin.from('messages').select('id, match_id, sender_id, kind, body, meta').eq('id', message_id).maybeSingle()
   if (!msg) return new Response('no message', { status: 200 })
   const { data: match } = await admin.from('matches').select('user_a, user_b').eq('id', msg.match_id).maybeSingle()
@@ -57,29 +117,17 @@ Deno.serve(async (req) => {
   const previewText =
     msg.kind === 'meetup' ? '📍 Sent a meetup plan' : msg.kind === 'icebreaker' ? `✦ ${clip(msg.body, 110)}` : clip(msg.body, 120)
 
-  let sent = 0
-  await Promise.all(
-    subs.map(async (s) => {
+  const sent = await deliver(
+    subs,
+    (s) => {
       const payload = s.disguise
         ? { title: 'Planner', body: isCall ? 'Reminder: you have a call' : 'You have a new note', icon: '/icons/planner-192.png', url: `${chatUrl}?disguise=1` }
         : s.show_preview
           ? { title: isCall ? `${name} is calling` : name, body: isCall ? (video ? 'Incoming video call' : 'Incoming voice call') : previewText, icon: '/icons/icon-192.png', url: chatUrl }
           : { title: 'dorcmeet', body: isCall ? 'Incoming call' : 'You have a new message', icon: '/icons/icon-192.png', url: chatUrl }
-      try {
-        await webpush.sendNotification(
-          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          JSON.stringify({ ...payload, tag: isCall ? `call-${msg.id}` : `chat-${msg.match_id}`, call: isCall }),
-          { TTL: isCall ? 40 : 60 * 60 * 24, urgency: 'high' },
-        )
-        sent++
-        await admin.from('push_subscriptions').update({ last_sent_at: new Date().toISOString() }).eq('endpoint', s.endpoint)
-      } catch (e) {
-        const status = (e as { statusCode?: number }).statusCode
-        // the browser threw this subscription away (uninstalled, permission revoked): forget it
-        if (status === 404 || status === 410) await admin.from('push_subscriptions').delete().eq('endpoint', s.endpoint)
-        else console.error('push failed', status, (e as Error).message)
-      }
-    }),
+      return { ...payload, tag: isCall ? `call-${msg.id}` : `chat-${msg.match_id}`, call: isCall }
+    },
+    isCall ? 40 : 60 * 60 * 24,
   )
-  return new Response(JSON.stringify({ sent, devices: subs.length }), { status: 200, headers: { 'content-type': 'application/json' } })
+  return json(200, { sent, devices: subs.length })
 })

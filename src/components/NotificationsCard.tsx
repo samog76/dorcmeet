@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
-import { Bell, BellOff, Smartphone } from 'lucide-react'
+import { Bell, BellOff, Send, Smartphone } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { disablePush, enablePush, pushState, showPreviews, syncPush, type PushState } from '../lib/push'
+import { disablePush, enablePush, pushState, sendTestPush, showPreviews, syncPush, type PushState } from '../lib/push'
 import { useToast } from '../context/ToastContext'
 import { Switch } from './Switch'
 import { InstallSheet } from './InstallSheet'
@@ -34,6 +34,16 @@ export function NotificationsCard() {
       toast('Couldn’t change notifications. Try again.', 'error')
     }
     setBusy(false)
+  }
+
+  const test = async () => {
+    setBusy(true)
+    const r = await sendTestPush()
+    setBusy(false)
+    if (r === 'sent') toast('Test sent — it should pop up in a few seconds', 'success')
+    else if (r === 'wait') toast('Give it a few seconds before sending another', 'error')
+    else if (r === 'none') toast('This device isn’t registered yet — turn notifications off and on again', 'error')
+    else toast('Couldn’t send a test right now. Try again.', 'error')
   }
 
   if (!state) return null
@@ -78,6 +88,12 @@ export function NotificationsCard() {
             label="Show name and message in notifications"
           />
         </motion.div>
+      )}
+
+      {state === 'on' && (
+        <button className="btn-ghost mt-4 w-full text-sm" onClick={test} disabled={busy}>
+          <Send size={16} /> Send a test notification
+        </button>
       )}
       <InstallSheet open={installOpen} onClose={() => setInstallOpen(false)} />
     </div>

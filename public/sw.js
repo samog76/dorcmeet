@@ -1,6 +1,6 @@
 // dorcmeet service worker: fast repeat loads and an offline screen.
 // Only same-origin GETs are handled; Supabase (data, realtime, auth) always goes to the network.
-const VERSION = 'dm-v3'
+const VERSION = 'dm-v4'
 const SHELL = ['/index.html', '/offline.html', '/manifest.json', '/icons/icon-192.png', '/icon.svg']
 
 self.addEventListener('install', (event) => {
@@ -60,7 +60,10 @@ self.addEventListener('fetch', (event) => {
 })
 
 // ---------- push notifications ----------
-const isIOS = /iPhone|iPad|iPod/.test(self.navigator.userAgent)
+// Safari (iPhone and Mac) requires a visible notification for every push and can cancel the
+// subscription over silent ones, so WebKit always shows it
+const ua = self.navigator.userAgent
+const mustShow = /iPhone|iPad|iPod/.test(ua) || (/Safari\//.test(ua) && !/Chrome|Chromium|Android|Edg\//.test(ua))
 
 self.addEventListener('push', (event) => {
   let d = {}
@@ -72,8 +75,8 @@ self.addEventListener('push', (event) => {
   const title = d.title || 'dorcmeet'
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
-      // dorcmeet is open and in front: the in-app toast already covers it (iOS always needs a visible notification)
-      if (!isIOS && wins.some((w) => w.focused && w.visibilityState === 'visible')) return
+      // dorcmeet is open and in front: the in-app toast already covers it (test pushes always show)
+      if (!mustShow && !d.test && wins.some((w) => w.focused && w.visibilityState === 'visible')) return
       return self.registration.showNotification(title, {
         body: d.body || 'You have a new message',
         icon: d.icon || '/icons/icon-192.png',
