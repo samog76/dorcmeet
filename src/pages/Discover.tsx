@@ -16,6 +16,7 @@ import { ProfileDetails } from '../components/ProfileDetails'
 import { MatchCelebration } from '../components/MatchCelebration'
 import { Empty } from '../components/Empty'
 import { Spinner } from '../components/Spinner'
+import { PageHeader } from '../components/PageHeader'
 
 interface Filters { level: number | null; faculty: string | null; hall: string | null; interest: string | null }
 const NO_FILTERS: Filters = { level: null, faculty: null, hall: null, interest: null }
@@ -36,6 +37,8 @@ export default function Discover() {
   const [limitHit, setLimitHit] = useState(false)
   const [likesCount, setLikesCount] = useState(0)
   const [lastPass, setLastPass] = useState<Profile | null>(null)
+  // ids mid-fling: still rendered while they fly off, but no longer counted in the stack
+  const [leaving, setLeaving] = useState<string[]>([])
   const plus = isPlus(profile)
   const activeFilters = plus ? Object.values(filters).filter((v) => v !== null).length : 0
   const top = useRef<SwipeCardHandle>(null)
@@ -90,6 +93,7 @@ export default function Discover() {
 
   const swiped = async (p: Profile, dir: SwipeDir) => {
     setDeck((d) => d.filter((x) => x.id !== p.id))
+    setLeaving((l) => l.filter((id) => id !== p.id))
     const { data, error } = await supabase.rpc('swipe', { target: p.id, act: dir })
     if (error) {
       setDeck((d) => [p, ...d])
@@ -137,25 +141,26 @@ export default function Discover() {
   }, [profile?.interests])
 
   const intentChips = INTENTS.filter((i) => i.id !== 'something_more' || profile?.intents.includes('something_more'))
-  const visible = deck.slice(0, 3)
+  const staying = deck.filter((p) => !leaving.includes(p.id))
+  const visible = [...deck.filter((p) => leaving.includes(p.id)), ...staying.slice(0, 3)]
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-var(--safe-top)-180px)] min-h-[520px] max-w-md flex-col px-4 pt-4 lg:h-[calc(100dvh-48px)] lg:pt-8">
-      <div className="flex items-end justify-between">
-        <div>
-          <h1 className="h-display text-4xl">Discover</h1>
-          <p className="text-sm text-mist">Swipe, or use ← → ↑</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {likesCount > 0 && (
-            <Link to="/app/likes" className="chip border-ember/40 bg-ember/10 py-1.5 text-ember">💌 {likesCount}</Link>
-          )}
-          <button onClick={() => setFilterOpen(true)} className="relative grid h-10 w-10 place-items-center rounded-full border border-line bg-white/[0.04] hover:bg-white/[0.08]" aria-label="Filters">
-            <SlidersHorizontal size={18} />
-            {activeFilters > 0 && <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-gold text-[11px] font-bold text-ink">{activeFilters}</span>}
-          </button>
-        </div>
-      </div>
+    <div className="mx-auto flex h-[calc(100dvh-var(--safe-top)-180px)] min-h-[520px] max-w-md flex-col px-4 pt-5 sm:px-6 lg:h-[calc(100dvh-24px)] lg:pt-12">
+      <PageHeader
+        title="Discover"
+        sub={<><span className="lg:hidden">Swipe right to connect, up for a secret crush</span><span className="hidden lg:inline">Swipe, or use ← → ↑</span></>}
+        action={
+          <>
+            {likesCount > 0 && (
+              <Link to="/app/likes" className="chip border-ember/40 bg-ember/10 py-1.5 text-ember">💌 {likesCount}</Link>
+            )}
+            <button onClick={() => setFilterOpen(true)} className="relative grid h-11 w-11 place-items-center rounded-full border border-line bg-white/[0.04] transition hover:bg-white/[0.08] active:scale-95" aria-label="Filters">
+              <SlidersHorizontal size={18} />
+              {activeFilters > 0 && <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-gold text-[11px] font-bold text-ink">{activeFilters}</span>}
+            </button>
+          </>
+        }
+      />
 
       <div className="scrollbar-none -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {[{ id: null, emoji: '✦', short: 'Everyone' }, ...intentChips].map((f) => (
@@ -203,18 +208,22 @@ export default function Discover() {
         ) : (
           <AnimatePresence>
             {visible
-              .map((p, i) => (
-                <SwipeCard
-                  key={p.id}
-                  ref={i === 0 ? top : undefined}
-                  profile={p}
-                  shared={shared(p)}
-                  active={i === 0}
-                  depth={i}
-                  onSwiped={(dir) => swiped(p, dir)}
-                  onOpen={() => setViewing(p)}
-                />
-              ))
+              .map((p) => {
+                const depth = Math.max(0, staying.indexOf(p))
+                return (
+                  <SwipeCard
+                    key={p.id}
+                    ref={staying[0] === p ? top : undefined}
+                    profile={p}
+                    shared={shared(p)}
+                    active={staying[0] === p}
+                    depth={depth}
+                    onFling={() => setLeaving((l) => [...l, p.id])}
+                    onSwiped={(dir) => swiped(p, dir)}
+                    onOpen={() => setViewing(p)}
+                  />
+                )
+              })
               .reverse()}
           </AnimatePresence>
         )}

@@ -11,6 +11,7 @@ import { Avatar } from '../components/Avatar'
 import { Sheet } from '../components/Sheet'
 import { Empty } from '../components/Empty'
 import { Spinner } from '../components/Spinner'
+import { PageHeader } from '../components/PageHeader'
 
 interface Row extends Hangout { members: Profile[]; host: Profile | undefined }
 
@@ -82,16 +83,16 @@ export default function Hangouts() {
   }, {})
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pt-4 lg:pt-8">
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <h1 className="h-display text-4xl">Hangouts</h1>
-          <p className="text-sm text-mist">Group meetups in public spots. The easiest way to meet new people.</p>
-        </div>
-        <motion.button whileTap={{ scale: 0.92 }} className="btn-primary shrink-0 px-4" onClick={() => setCreating(true)}>
-          <Plus size={18} /> <span className="hidden sm:inline">Host</span>
-        </motion.button>
-      </div>
+    <div className="page max-w-3xl">
+      <PageHeader
+        title="Hangouts"
+        sub="Group meetups in public spots. The easiest way to meet new people."
+        action={
+          <motion.button whileTap={{ scale: 0.92 }} className="btn-primary h-11 w-11 rounded-full p-0 sm:w-auto sm:rounded-2xl sm:px-4" onClick={() => setCreating(true)} aria-label="Host a hangout">
+            <Plus size={18} /> <span className="hidden sm:inline">Host</span>
+          </motion.button>
+        }
+      />
 
       <div className="scrollbar-none -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1">
         {[{ id: null, label: 'All', emoji: '✦' }, ...HANGOUT_CATEGORIES].map((c) => (

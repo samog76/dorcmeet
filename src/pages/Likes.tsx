@@ -14,6 +14,7 @@ import { Sheet } from '../components/Sheet'
 import { ProfileDetails } from '../components/ProfileDetails'
 import { Spinner } from '../components/Spinner'
 import { Empty } from '../components/Empty'
+import { PageHeader } from '../components/PageHeader'
 
 export default function Likes() {
   const { profile } = useAuth()
@@ -55,14 +56,12 @@ export default function Likes() {
   if (count === null || people === null) return <Spinner />
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pt-4 lg:pt-8">
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <h1 className="h-display text-4xl">Wants to connect</h1>
-          <p className="text-sm text-mist">{count === 0 ? 'No one yet — keep exploring.' : `${count} ${count === 1 ? 'person has' : 'people have'} said yes to you.`}</p>
-        </div>
-        {plus && <span className="chip border-gold/40 bg-gold/15 text-gold"><Crown size={14} /> Plus</span>}
-      </div>
+    <div className="page max-w-3xl">
+      <PageHeader
+        title="Wants to connect"
+        sub={count === 0 ? 'No one yet — keep exploring.' : `${count} ${count === 1 ? 'person has' : 'people have'} said yes to you.`}
+        action={plus && <span className="chip border-gold/40 bg-gold/15 text-gold"><Crown size={14} /> Plus</span>}
+      />
 
       {!plus ? (
         <div className="mt-6">

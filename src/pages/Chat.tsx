@@ -48,6 +48,8 @@ export default function Chat() {
   const [peerHere, setPeerHere] = useState(false)
   const [sheet, setSheet] = useState<null | 'menu' | 'profile' | 'meetup' | 'ice' | 'report'>(null)
   const scroller = useRef<HTMLDivElement>(null)
+  // history renders still; only messages that arrive while the chat is open get the pop-in
+  const history = useRef(new Set<string>())
   const chan = useRef<MatchChannel | null>(null)
   const lastTypingSent = useRef(0)
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -64,6 +66,7 @@ export default function Chat() {
       .limit(500)
       .then(({ data }) => {
         if (!alive) return
+        history.current = new Set((data ?? []).map((m) => m.id as string))
         setMessages((data ?? []) as Message[])
         setLoading(false)
       })
@@ -78,6 +81,8 @@ export default function Chat() {
     markRead(matchId)
     const off = onMessage((m) => {
       if (m.match_id !== matchId) return
+      // my own message already popped in as its optimistic copy; swap it in without a second pop
+      if (m.sender_id === me) history.current.add(m.id)
       setMessages((all) => (all.some((x) => x.id === m.id) ? all : [...all.filter((x) => !(x.id.startsWith('tmp') && x.body === m.body && m.sender_id === me)), m]))
       if (m.sender_id !== me) {
         setPeerTyping(false)
@@ -135,6 +140,7 @@ export default function Chat() {
         setMessages((m) => m.filter((x) => x.id !== tmp.id))
         return
       }
+      history.current.add(data.id)
       setMessages((m) => (m.some((x) => x.id === data.id) ? m.filter((x) => x.id !== tmp.id) : m.map((x) => (x.id === tmp.id ? (data as Message) : x))))
     },
     [matchId, me, toast],
@@ -177,18 +183,18 @@ export default function Chat() {
   }
 
   const name = discreet ? peer.alias || displayName(peer) : displayName(peer)
-  const status = peerTyping ? 'typing…' : peerHere ? 'in this chat' : isOnline(peer) ? 'online' : `active ${ago(peer.last_seen)}`
+  const status = peerTyping ? 'typing…' : peerHere ? 'in this chat' : isOnline(peer) ? 'online' : `seen ${ago(peer.last_seen)}`
   const lastMineRead = [...messages].reverse().find((m) => m.sender_id === me)
 
   return (
     <div className="flex h-dvh flex-col lg:h-dvh">
       {/* header */}
-      <header className="z-20 flex items-center gap-2 border-b border-line bg-ink/80 px-2 pb-2 pt-[calc(var(--safe-top)+8px)] backdrop-blur-xl sm:px-4">
+      <header className="z-20 flex items-center gap-1 border-b border-line bg-ink/80 px-2 pb-2 pt-[calc(var(--safe-top)+8px)] backdrop-blur-xl sm:px-4">
         <button onClick={() => navigate('/app/chats')} className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/5" aria-label="Back">
           <ArrowLeft size={20} />
         </button>
         <button onClick={() => setSheet('profile')} className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-1 py-1 text-left hover:bg-white/[0.03]">
-          <Avatar profile={peer} size={42} showOnline blur={discreet} />
+          <Avatar profile={peer} size={40} showOnline blur={discreet} />
           <div className="min-w-0">
             <p className="truncate font-semibold">{name}</p>
             <AnimatePresence mode="wait">
@@ -198,10 +204,12 @@ export default function Chat() {
             </AnimatePresence>
           </div>
         </button>
-        <HeaderBtn label="Precision Find" onClick={() => navigate(`/app/find/${matchId}`)}><Crosshair size={20} /></HeaderBtn>
-        <HeaderBtn label="Voice call" onClick={() => call.start(matchId, peer, false)}><Phone size={20} /></HeaderBtn>
-        <HeaderBtn label="Video call" onClick={() => call.start(matchId, peer, true)}><Video size={20} /></HeaderBtn>
-        <HeaderBtn label="More" onClick={() => setSheet('menu')}><MoreVertical size={20} /></HeaderBtn>
+        <div className="flex shrink-0 items-center">
+          <HeaderBtn label="Precision Find" onClick={() => navigate(`/app/find/${matchId}`)}><Crosshair size={20} /></HeaderBtn>
+          <HeaderBtn label="Voice call" onClick={() => call.start(matchId, peer, false)}><Phone size={20} /></HeaderBtn>
+          <HeaderBtn label="Video call" onClick={() => call.start(matchId, peer, true)}><Video size={20} /></HeaderBtn>
+          <HeaderBtn label="More" onClick={() => setSheet('menu')}><MoreVertical size={20} /></HeaderBtn>
+        </div>
       </header>
 
       {/* messages */}
@@ -235,9 +243,10 @@ export default function Chat() {
                 <div key={m.id}>
                   {newDay && <p className="my-4 text-center text-xs font-semibold uppercase tracking-[0.14em] text-mist/70">{dayLabel(m.created_at)}</p>}
                   <motion.div
-                    initial={{ opacity: 0, y: 12, scale: 0.96 }}
+                    initial={history.current.has(m.id) ? false : { opacity: 0, y: 12, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ type: 'spring', stiffness: 500, damping: 32 }}
+                    transition={{ type: 'spring', stiffness: 500, damping: 34 }}
+                    style={{ originX: mine ? 1 : 0, originY: 1 }}
                     className={`flex ${mine ? 'justify-end' : 'justify-start'} ${grouped ? 'mt-1' : 'mt-3'}`}
                   >
                     <Bubble m={m} mine={mine} matchId={matchId} />
@@ -413,7 +422,7 @@ function MeetupSheet({ open, onClose, onSend }: { open: boolean; onClose: () => 
 
 function HeaderBtn({ children, label, onClick }: { children: React.ReactNode; label: string; onClick: () => void }) {
   return (
-    <motion.button whileTap={{ scale: 0.88 }} onClick={onClick} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/85 hover:bg-white/5 hover:text-white" aria-label={label} title={label}>
+    <motion.button whileTap={{ scale: 0.88 }} onClick={onClick} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/85 transition-colors hover:bg-white/5 hover:text-white sm:h-11 sm:w-11" aria-label={label} title={label}>
       {children}
     </motion.button>
   )

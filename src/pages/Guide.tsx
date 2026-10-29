@@ -4,6 +4,7 @@ import { lazy, Suspense } from 'react'
 import { CAMPUS_TIPS, ICEBREAKERS, SPOTS } from '../lib/campus'
 import { isSabbath } from '../lib/sabbath'
 import { Spinner } from '../components/Spinner'
+import { PageHeader } from '../components/PageHeader'
 
 const FindMap = lazy(() => import('../components/FindMap'))
 
@@ -11,9 +12,8 @@ export default function Guide() {
   const sabbath = isSabbath()
   const today = ICEBREAKERS[new Date().getDate() % ICEBREAKERS.length]
   return (
-    <div className="mx-auto max-w-4xl px-4 pt-4 lg:pt-8">
-      <h1 className="h-display text-4xl">Campus guide</h1>
-      <p className="text-sm text-mist">Meeting people at Babcock — the subtle, sensible way.</p>
+    <div className="page max-w-4xl">
+      <PageHeader title="Campus guide" sub="Meeting people at Babcock — the subtle, sensible way." />
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="card relative overflow-hidden p-5">

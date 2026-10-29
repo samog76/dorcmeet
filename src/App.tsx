@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { AnimatePresence } from 'framer-motion'
+import { AnimatePresence, MotionConfig } from 'framer-motion'
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ToastProvider } from './context/ToastContext'
@@ -97,42 +97,45 @@ function DecoyLayer() {
 export default function App() {
   return (
     <BrowserRouter>
-      <ToastProvider>
-        <DiscreetProvider>
-          <AuthProvider>
-            <Suspense fallback={<FullScreenSpinner />}>
-              <Routes>
-                <Route path="/" element={<PublicOnly><Landing /></PublicOnly>} />
-                <Route path="/auth" element={<PublicOnly><Auth /></PublicOnly>} />
-                <Route element={<RequireAuth />}>
-                  <Route path="/onboarding" element={<Onboarding />} />
-                  <Route path="/admin" element={<AdminShell />}>
-                    <Route index element={<AdminOverview />} />
-                    <Route path="reports" element={<AdminReports />} />
-                    <Route path="users" element={<AdminUsers />} />
-                    <Route path="hangouts" element={<AdminHangouts />} />
-                    <Route path="log" element={<AdminLog />} />
-                    <Route path="payments" element={<AdminPayments />} />
+      {/* honour the OS "reduce motion" setting for every transform animation */}
+      <MotionConfig reducedMotion="user">
+        <ToastProvider>
+          <DiscreetProvider>
+            <AuthProvider>
+              <Suspense fallback={<FullScreenSpinner />}>
+                <Routes>
+                  <Route path="/" element={<PublicOnly><Landing /></PublicOnly>} />
+                  <Route path="/auth" element={<PublicOnly><Auth /></PublicOnly>} />
+                  <Route element={<RequireAuth />}>
+                    <Route path="/onboarding" element={<Onboarding />} />
+                    <Route path="/admin" element={<AdminShell />}>
+                      <Route index element={<AdminOverview />} />
+                      <Route path="reports" element={<AdminReports />} />
+                      <Route path="users" element={<AdminUsers />} />
+                      <Route path="hangouts" element={<AdminHangouts />} />
+                      <Route path="log" element={<AdminLog />} />
+                      <Route path="payments" element={<AdminPayments />} />
+                    </Route>
+                    <Route path="/app" element={<RequireOnboarded />}>
+                      <Route index element={<Discover />} />
+                      <Route path="chats" element={<Chats />} />
+                      <Route path="chat/:matchId" element={<Chat />} />
+                      <Route path="find/:matchId" element={<Find />} />
+                      <Route path="hangouts" element={<Hangouts />} />
+                      <Route path="guide" element={<Guide />} />
+                      <Route path="me" element={<Me />} />
+                      <Route path="plus" element={<Plus />} />
+                      <Route path="likes" element={<Likes />} />
+                    </Route>
                   </Route>
-                  <Route path="/app" element={<RequireOnboarded />}>
-                    <Route index element={<Discover />} />
-                    <Route path="chats" element={<Chats />} />
-                    <Route path="chat/:matchId" element={<Chat />} />
-                    <Route path="find/:matchId" element={<Find />} />
-                    <Route path="hangouts" element={<Hangouts />} />
-                    <Route path="guide" element={<Guide />} />
-                    <Route path="me" element={<Me />} />
-                    <Route path="plus" element={<Plus />} />
-                    <Route path="likes" element={<Likes />} />
-                  </Route>
-                </Route>
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </Suspense>
-            <DecoyLayer />
-          </AuthProvider>
-        </DiscreetProvider>
-      </ToastProvider>
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
+              <DecoyLayer />
+            </AuthProvider>
+          </DiscreetProvider>
+        </ToastProvider>
+      </MotionConfig>
     </BrowserRouter>
   )
 }

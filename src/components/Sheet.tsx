@@ -1,7 +1,8 @@
-import { AnimatePresence, motion, useDragControls } from 'framer-motion'
+import { AnimatePresence, motion, useDragControls, type PanInfo } from 'framer-motion'
 import { X } from 'lucide-react'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { EASE_OUT, spring } from '../lib/motion'
 
 interface Props {
   open: boolean
@@ -11,9 +12,34 @@ interface Props {
   wide?: boolean
 }
 
+const DESKTOP = '(min-width: 640px)'
+
+function useDesktop() {
+  const [desktop, setDesktop] = useState(() => window.matchMedia(DESKTOP).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(DESKTOP)
+    const on = () => setDesktop(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return desktop
+}
+
+// sheets can stack (menu -> profile), so the page stays locked until the last one closes
+let locks = 0
+function lockScroll() {
+  if (locks++ === 0) document.documentElement.style.overflow = 'hidden'
+  return () => {
+    if (--locks === 0) document.documentElement.style.overflow = ''
+  }
+}
+
 /** Bottom sheet on phones, centred dialog on larger screens. */
 export function Sheet({ open, onClose, title, children, wide }: Props) {
   const controls = useDragControls()
+  const desktop = useDesktop()
+  const panel = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -21,43 +47,81 @@ export function Sheet({ open, onClose, title, children, wide }: Props) {
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
+  useEffect(() => {
+    if (!open) return
+    const unlock = lockScroll()
+    // move focus into the sheet for keyboard and screen-reader users, and give it back on close
+    const before = document.activeElement as HTMLElement | null
+    panel.current?.focus({ preventScroll: true })
+    return () => {
+      unlock()
+      before?.focus?.({ preventScroll: true })
+    }
+  }, [open])
+
+  const onDragEnd = (_: unknown, i: PanInfo) => {
+    if (i.offset.y > 110 || i.velocity.y > 600) onClose()
+  }
+
+  const motionProps = desktop
+    ? {
+        initial: { opacity: 0, scale: 0.96, y: 12 },
+        animate: { opacity: 1, scale: 1, y: 0 },
+        exit: { opacity: 0, scale: 0.97, y: 8, transition: { duration: 0.16, ease: EASE_OUT } },
+        transition: { duration: 0.24, ease: EASE_OUT },
+      }
+    : {
+        initial: { y: '100%' },
+        animate: { y: 0 },
+        exit: { y: '100%', transition: { duration: 0.22, ease: [0.4, 0, 1, 1] } },
+        transition: spring.sheet,
+      }
+
   return createPortal(
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-modal>
+        <motion.div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal>
           <motion.div
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             onClick={onClose}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
           />
           <motion.div
-            className={`relative z-10 max-h-[92dvh] w-full overflow-y-auto rounded-t-[2rem] border border-line bg-surface p-5 pb-[calc(var(--safe-bottom)+20px)] shadow-card sm:rounded-[2rem] ${
+            ref={panel}
+            tabIndex={-1}
+            className={`relative z-10 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-[2rem] border border-line bg-surface px-5 pb-[calc(var(--safe-bottom)+20px)] pt-2 shadow-card outline-none sm:rounded-[2rem] sm:p-6 ${
               wide ? 'sm:max-w-2xl' : 'sm:max-w-md'
             }`}
-            initial={{ y: '100%', opacity: 0.6 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: '100%', opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 36 }}
-            drag="y"
+            {...motionProps}
+            drag={desktop ? false : 'y'}
             dragControls={controls}
             dragListener={false}
             dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0, bottom: 0.5 }}
-            onDragEnd={(_, i) => i.offset.y > 120 && onClose()}
+            dragElastic={{ top: 0, bottom: 0.6 }}
+            onDragEnd={onDragEnd}
           >
-            <div className="-mt-2 mb-2 flex cursor-grab touch-none justify-center py-2 sm:hidden" onPointerDown={(e) => controls.start(e)}>
-              <div className="h-1.5 w-10 rounded-full bg-white/15" />
-            </div>
-            {title && (
-              <div className="mb-4 flex items-center justify-between gap-4">
-                <h2 className="h-display text-2xl">{title}</h2>
-                <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/5 hover:bg-white/10" aria-label="Close">
-                  <X size={18} />
-                </button>
+            {/* the handle and title row are the drag zone, so scrolling the body never drags the sheet */}
+            <div className="touch-none sm:touch-auto" onPointerDown={(e) => !desktop && controls.start(e)}>
+              <div className="flex cursor-grab justify-center pb-3 pt-1 active:cursor-grabbing sm:hidden">
+                <div className="h-1.5 w-10 rounded-full bg-white/15" />
               </div>
-            )}
+              {title && (
+                <div className="mb-5 flex items-center justify-between gap-4">
+                  <h2 className="h-display text-[1.75rem] leading-tight">{title}</h2>
+                  <button
+                    onClick={onClose}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/5 text-mist transition hover:bg-white/10 hover:text-white"
+                    aria-label="Close"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              )}
+            </div>
             {children}
           </motion.div>
         </motion.div>

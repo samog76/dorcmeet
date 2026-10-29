@@ -56,7 +56,7 @@ export default function Me() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-4 lg:pt-8">
+    <div className="page max-w-2xl">
       {/* hero */}
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="card relative overflow-hidden p-6">
         <div className="absolute inset-0 bg-gradient-to-br from-ember/15 via-transparent to-iris/15" />

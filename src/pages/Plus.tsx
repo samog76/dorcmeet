@@ -79,7 +79,7 @@ export default function Plus() {
   const until = profile?.plus_until ? new Date(profile.plus_until).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : null
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-10 pt-4 lg:pt-8">
+    <div className="page max-w-3xl pb-10">
       {/* hero */}
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="relative overflow-hidden rounded-[2rem] border border-gold/30 p-7 sm:p-10">
         <motion.div

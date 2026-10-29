@@ -2,7 +2,7 @@ import { motion } from 'framer-motion'
 import { Compass, Crown, EyeOff, MessageCircle, ShieldCheck, Sparkles, UsersRound, UserRound } from 'lucide-react'
 import { isPlus } from '../lib/plus'
 import { NavLink, useLocation, useOutlet } from 'react-router-dom'
-import { useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useInbox } from '../context/InboxContext'
 import { useDiscreet } from '../context/DiscreetContext'
@@ -11,7 +11,7 @@ import { LogoMark, Wordmark } from './Logo'
 import { Aurora } from './Aurora'
 import { InstallBanner } from './InstallSheet'
 import { WifiOff } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { EASE_OUT, pageVariants, spring } from '../lib/motion'
 
 const NAV = [
   { to: '/app', label: 'Discover', icon: Compass, end: true },
@@ -29,6 +29,10 @@ export function AppShell() {
   const outlet = useOutlet()
   const lastTap = useRef(0)
   const immersive = /^\/app\/(chat|find)\//.test(location.pathname)
+  // each tab opens at its top instead of inheriting the last page's scroll position
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [location.pathname])
   const [online, setOnline] = useState(navigator.onLine)
   useEffect(() => {
     const up = () => setOnline(true)
@@ -63,7 +67,7 @@ export function AppShell() {
               {({ isActive }) => (
                 <div className={`relative flex items-center gap-3 rounded-2xl px-4 py-3 font-semibold transition ${isActive ? 'text-white' : 'text-mist hover:text-white'}`}>
                   {isActive && (
-                    <motion.span layoutId="side-pill" className="absolute inset-0 rounded-2xl border border-line bg-white/[0.07]" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />
+                    <motion.span layoutId="side-pill" className="absolute inset-0 rounded-2xl border border-line bg-white/[0.07]" transition={spring.snappy} />
                   )}
                   <Icon size={20} className="relative" />
                   <span className="relative">{label}</span>
@@ -131,12 +135,14 @@ export function AppShell() {
         )}
 
         <main className={`relative flex-1 ${immersive ? '' : 'pb-[calc(var(--safe-bottom)+96px)] lg:pb-8'}`}>
-          {/* enter-only transition: exit animations kept the old page mounted under the new one */}
+          {/* enter-only transition: exit animations kept the old page mounted under the new one.
+              Tabs fade up in place; chat and Find slide in from the side like a pushed screen. */}
           <motion.div
             key={location.pathname}
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+            variants={pageVariants}
+            initial={immersive ? 'push' : 'tab'}
+            animate="in"
+            transition={{ duration: immersive ? 0.34 : 0.26, ease: EASE_OUT }}
             className="h-full"
           >
             {outlet}
@@ -153,15 +159,17 @@ export function AppShell() {
         {/* mobile bottom nav */}
         {!immersive && (
           <nav className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(var(--safe-bottom)+10px)] lg:hidden">
-            <div className="glass mx-auto flex max-w-md items-center justify-between rounded-[1.75rem] bg-night/80 px-2 py-2 shadow-card">
+            {/* fade the page out under the bar so scrolled content never collides with the labels */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[calc(var(--safe-bottom)+112px)] bg-gradient-to-t from-ink via-ink/85 to-transparent" />
+            <div className="glass relative mx-auto flex max-w-md items-center justify-between rounded-[1.75rem] bg-night/80 px-2 py-2 shadow-card">
               {NAV.map(({ to, label, icon: Icon, end }) => (
                 <NavLink key={to} to={to} end={end} className="relative flex-1" aria-label={label}>
                   {({ isActive }) => (
                     <div className="relative flex flex-col items-center gap-0.5 py-2">
                       {isActive && (
-                        <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-2xl bg-white/[0.08]" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />
+                        <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-2xl bg-white/[0.08]" transition={spring.snappy} />
                       )}
-                      <motion.div animate={{ y: isActive ? -1 : 0, scale: isActive ? 1.08 : 1 }} className="relative">
+                      <motion.div animate={{ y: isActive ? -1 : 0, scale: isActive ? 1.08 : 1 }} transition={spring.snappy} className="relative">
                         <Icon size={21} className={isActive ? 'text-gold' : 'text-mist'} />
                         {label === 'Chats' && unreadTotal > 0 && (
                           <span className="absolute -right-2 -top-1.5 min-w-[18px] rounded-full bg-ember px-1 text-center text-[10px] font-bold leading-[18px] text-ink">

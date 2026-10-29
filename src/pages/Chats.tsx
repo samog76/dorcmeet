@@ -11,6 +11,7 @@ import { Spinner } from '../components/Spinner'
 import { PushNudge } from '../components/PushNudge'
 import { displayName, timeAgo } from '../lib/util'
 import type { MatchWithPeer } from '../lib/types'
+import { PageHeader } from '../components/PageHeader'
 
 function preview(m: MatchWithPeer, me: string | undefined, discreet: boolean) {
   if (!m.last) return m.via_crush ? 'Mutual crush 🤫 — say hi' : 'New connection — say hi'
@@ -37,8 +38,8 @@ export default function Chats() {
   if (loading) return <Spinner />
 
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-4 lg:pt-8">
-      <h1 className="h-display text-4xl">Chats</h1>
+    <div className="page max-w-2xl">
+      <PageHeader title="Chats" />
       {matches.length > 0 && <PushNudge />}
 
       {matches.length === 0 ? (

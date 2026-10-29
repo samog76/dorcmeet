@@ -9,6 +9,9 @@
 }
 
 html, body, #root { height: 100%; }
+/* a flung card travels past the screen edge; clip (not hidden) so mobile browsers don't zoom out
+   mid-swipe and sticky headers keep working */
+html, body { overflow-x: clip; }
 body {
   @apply bg-ink text-white font-sans antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -26,6 +29,8 @@ body {
   .chip { @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-white/[0.04] px-3 py-1.5 text-sm text-white/90 transition; }
   .chip-on { @apply border-gold/60 bg-gold/15 text-gold; }
   .card { @apply rounded-3xl bg-surface border border-line; }
+  /* shared page frame: same gutters and top rhythm on every tab */
+  .page { @apply mx-auto w-full px-4 pt-5 sm:px-6 lg:px-8 lg:pt-12; }
   .h-display { @apply font-display tracking-tight; }
   .text-grad { @apply bg-ember-grad bg-clip-text text-transparent; }
 }
