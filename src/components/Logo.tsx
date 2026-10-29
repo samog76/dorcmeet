@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion'
+import { CrownSimple } from '@phosphor-icons/react'
 import { useId } from 'react'
 
 export function LogoMark({ size = 28, animate = true }: { size?: number; animate?: boolean }) {
@@ -27,10 +28,21 @@ export function LogoMark({ size = 28, animate = true }: { size?: number; animate
   )
 }
 
-export function Wordmark({ className = '' }: { className?: string }) {
+/** "dorcmeet", with a small gold Plus tag raised after it for Plus members. */
+export function Wordmark({ className = '', plus = false }: { className?: string; plus?: boolean }) {
   return (
-    <span className={`font-display text-[25px] leading-none tracking-[-0.01em] ${className}`}>
-      dorc<span className="text-grad">meet</span>
+    <span className={`inline-flex items-start font-display text-[25px] leading-none tracking-[-0.01em] ${className}`}>
+      <span>
+        dorc<span className="text-grad">meet</span>
+      </span>
+      {plus && (
+        <span
+          className="ml-1 mt-[-0.1em] inline-flex items-center gap-[3px] rounded-full bg-gold/15 px-[6px] py-[2px] font-sans text-[9px] font-semibold not-italic uppercase leading-none tracking-[0.14em] text-gold shadow-[inset_0_0_0_1px_rgba(255,181,71,.45),0_0_12px_-4px_#FFB547]"
+          style={{ animation: 'badgePop .7s .2s both' }}
+        >
+          <CrownSimple size={9} weight="fill" /> Plus
+        </span>
+      )}
     </span>
   )
 }

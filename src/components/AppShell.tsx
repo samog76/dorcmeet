@@ -90,9 +90,9 @@ export function AppShell() {
       {/* desktop sidebar */}
       <aside className="sticky top-0 z-20 hidden h-dvh w-[232px] shrink-0 flex-col bg-surface/45 px-3.5 py-[22px] backdrop-blur-[20px] lg:flex" style={{ viewTransitionName: 'sidebar' }}>
         <div className="pointer-events-none absolute bottom-12 right-0 top-12 w-px bg-gradient-to-b from-transparent via-line to-transparent" />
-        <button onClick={logoTap} className="flex items-center gap-2.5 px-2" aria-label="dorcmeet (double-tap to hide)">
+        <button onClick={logoTap} className="flex items-center gap-2.5 px-2" aria-label={plus ? 'dorcmeet Plus (double-tap to hide)' : 'dorcmeet (double-tap to hide)'}>
           <LogoMark size={30} />
-          <Wordmark className="text-[27px]" />
+          <Wordmark className="text-[27px]" plus={plus} />
         </button>
         <nav className="relative mt-[34px] flex flex-col">
           {sideIdx >= 0 && (
@@ -149,9 +149,9 @@ export function AppShell() {
         {!immersive && (
           <header className="sticky top-0 z-30 bg-ink/75 pt-[var(--safe-top)] backdrop-blur-xl lg:hidden" style={{ viewTransitionName: 'topbar' }}>
             <div className="flex h-[54px] items-center justify-between px-4">
-              <button onClick={logoTap} className="flex items-center gap-2" aria-label="dorcmeet (double-tap to hide)">
+              <button onClick={logoTap} className="flex items-center gap-2" aria-label={plus ? 'dorcmeet Plus (double-tap to hide)' : 'dorcmeet (double-tap to hide)'}>
                 <LogoMark size={26} />
-                <Wordmark />
+                <Wordmark plus={plus} />
               </button>
               <div className="flex items-center gap-1">
                 {crushCount > 0 && (
