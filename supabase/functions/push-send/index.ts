@@ -172,7 +172,7 @@ Deno.serve(async (req) => {
   const video = isCall && (msg.meta as { video?: boolean })?.video
   const chatUrl = `/app/chat/${msg.match_id}`
   const previewText =
-    msg.kind === 'meetup' ? '📍 Sent a meetup plan' : msg.kind === 'icebreaker' ? `✦ ${clip(msg.body, 110)}` : clip(msg.body, 120)
+    msg.kind === 'meetup' ? '📍 Sent a meetup plan' : msg.kind === 'sticker' ? 'Sent a sticker' : msg.kind === 'icebreaker' ? `✦ ${clip(msg.body, 110)}` : clip(msg.body, 120)
 
   const sent = await deliver(
     subs,

@@ -41,7 +41,7 @@ export interface Match {
   last_message_at: string
 }
 
-export type MessageKind = 'text' | 'meetup' | 'call' | 'icebreaker'
+export type MessageKind = 'text' | 'meetup' | 'call' | 'icebreaker' | 'sticker'
 
 export interface Message {
   id: string
@@ -50,6 +50,8 @@ export interface Message {
   kind: MessageKind
   body: string
   meta: Record<string, unknown>
+  /** the message this one answers (same chat) */
+  reply_to?: string | null
   read_at: string | null
   created_at: string
 }

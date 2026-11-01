@@ -1,6 +1,6 @@
-import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, CalendarPlus, Crosshair, DotsThreeVertical, Flag, MapPin, PaperPlaneRight, Phone, PhoneIncoming, PhoneOutgoing, Sparkle, User, UserMinus, VideoCamera } from '@phosphor-icons/react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion'
+import { ArrowBendUpLeft, ArrowLeft, CalendarPlus, Crosshair, DotsThreeVertical, Flag, MapPin, PaperPlaneRight, Phone, PhoneIncoming, PhoneOutgoing, Sparkle, Sticker, User, UserMinus, VideoCamera, X } from '@phosphor-icons/react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useVtNavigate } from '../hooks/useVtNavigate'
 import { supabase } from '../lib/supabase'
@@ -18,6 +18,7 @@ import { Sheet } from '../components/Sheet'
 import { ProfileDetails } from '../components/ProfileDetails'
 import { Spinner } from '../components/Spinner'
 import { Glyph } from '../components/Glyph'
+import { StickerSheet } from '../components/StickerSheet'
 
 const REPORT_REASONS = ['Harassment or pressure', 'Fake profile', 'Inappropriate photos', 'Spam or scam', 'Underage', 'Something else']
 
@@ -30,6 +31,9 @@ function dayLabel(iso: string) {
   if (d.toDateString() === y.toDateString()) return 'Yesterday'
   return d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
 }
+
+/** One line describing a message, for reply quotes. */
+const snippet = (m: Message) => (m.kind === 'sticker' ? 'Sticker' : m.kind === 'meetup' ? 'Meetup plan' : m.body)
 
 export default function Chat() {
   const { matchId = '' } = useParams()
@@ -48,7 +52,11 @@ export default function Chat() {
   const [text, setText] = useState('')
   const [peerTyping, setPeerTyping] = useState(false)
   const [peerHere, setPeerHere] = useState(false)
-  const [sheet, setSheet] = useState<null | 'menu' | 'profile' | 'meetup' | 'ice' | 'report'>(null)
+  const [sheet, setSheet] = useState<null | 'menu' | 'profile' | 'meetup' | 'ice' | 'report' | 'stickers'>(null)
+  const [replyTo, setReplyTo] = useState<Message | null>(null)
+  // the message a tapped quote points at, briefly highlighted
+  const [flash, setFlash] = useState<string | null>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   // history renders still; only messages that arrive while the chat is open get the pop-in
   const history = useRef(new Set<string>())
@@ -134,12 +142,13 @@ export default function Chat() {
   }, [messages.length, peerTyping])
 
   const send = useCallback(
-    async (body: string, kind: Message['kind'] = 'text', meta: Record<string, unknown> = {}) => {
+    async (body: string, kind: Message['kind'] = 'text', meta: Record<string, unknown> = {}, replyId: string | null = null) => {
       const clean = body.trim()
       if (!clean || !me) return false
-      const tmp: Message = { id: `tmp-${Date.now()}`, match_id: matchId, sender_id: me, kind, body: clean, meta, read_at: null, created_at: new Date().toISOString() }
+      const tmp: Message = { id: `tmp-${Date.now()}`, match_id: matchId, sender_id: me, kind, body: clean, meta, reply_to: replyId, read_at: null, created_at: new Date().toISOString() }
       setMessages((m) => [...m, tmp])
-      const { data, error } = await supabase.from('messages').insert({ match_id: matchId, sender_id: me, kind, body: clean, meta }).select('*').single()
+      const row = { match_id: matchId, sender_id: me, kind, body: clean, meta, ...(replyId ? { reply_to: replyId } : {}) }
+      const { data, error } = await supabase.from('messages').insert(row).select('*').single()
       if (error) {
         toast('Message not sent', 'error')
         setMessages((m) => m.filter((x) => x.id !== tmp.id))
@@ -159,6 +168,31 @@ export default function Chat() {
       lastTypingSent.current = now
       chan.current?.send('typing')
     }
+  }
+
+  const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages])
+
+  const startReply = (m: Message) => {
+    setReplyTo(m)
+    input.current?.focus()
+  }
+
+  const jumpTo = (id: string) => {
+    document.getElementById(`msg-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    setFlash(id)
+    setTimeout(() => setFlash((f) => (f === id ? null : f)), 1400)
+  }
+
+  const sendText = () => {
+    const draft = text
+    const reply = replyTo
+    setText('')
+    setReplyTo(null)
+    send(draft, 'text', {}, reply?.id ?? null).then((ok) => {
+      if (ok) return
+      setText((t) => t || draft)
+      setReplyTo((r) => r ?? reply)
+    })
   }
 
   const unmatch = async () => {
@@ -257,7 +291,15 @@ export default function Chat() {
                     style={{ originX: mine ? 1 : 0, originY: 1 }}
                     className={`flex ${mine ? 'justify-end' : 'justify-start'} ${grouped ? 'mt-[3px]' : 'mt-2.5'}`}
                   >
-                    <Bubble m={m} mine={mine} matchId={matchId} />
+                    <SwipeReply mine={mine} disabled={m.id.startsWith('tmp') || m.kind === 'call'} onReply={() => startReply(m)} flash={flash === m.id} id={`msg-${m.id}`}>
+                      <Bubble
+                        m={m}
+                        mine={mine}
+                        matchId={matchId}
+                        quote={m.reply_to ? { m: byId.get(m.reply_to) ?? null, name: byId.get(m.reply_to)?.sender_id === me ? 'You' : name } : null}
+                        onQuote={jumpTo}
+                      />
+                    </SwipeReply>
                   </motion.div>
                   {mine && m.id === lastMineRead?.id && m.read_at && (
                     <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-[3px] text-right text-[11px] text-dusk-500">Seen</motion.p>
@@ -282,24 +324,40 @@ export default function Chat() {
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          const draft = text
-          setText('')
-          send(draft).then((ok) => !ok && setText((t) => t || draft))
+          sendText()
         }}
         className="shrink-0 px-3 pb-[calc(var(--safe-bottom)+14px)] pt-2 sm:px-6"
       >
+        <AnimatePresence>
+          {replyTo && (
+            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="mx-auto max-w-[680px] overflow-hidden">
+              <div className="mb-2 flex items-center gap-2.5 rounded-[14px] bg-surface py-2 pl-3 pr-1.5 shadow-[inset_3px_0_0_#FF6B5B]">
+                <ArrowBendUpLeft size={16} className="shrink-0 text-ember" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[12px] font-medium text-ember-300">Replying to {replyTo.sender_id === me ? 'yourself' : name}</p>
+                  <p className="truncate text-[13px] text-dusk-300">{snippet(replyTo)}</p>
+                </div>
+                <button type="button" onClick={() => setReplyTo(null)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-dusk-400 hover:bg-cream/[0.07]" aria-label="Cancel reply"><X size={15} /></button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
         <div className="mx-auto flex max-w-[680px] items-end gap-1.5">
           <ComposerBtn label="Icebreakers" onClick={() => setSheet('ice')}><Sparkle size={19} /></ComposerBtn>
           <ComposerBtn label="Plan a meetup" onClick={() => setSheet('meetup')}><CalendarPlus size={19} /></ComposerBtn>
+          <ComposerBtn label="Stickers" onClick={() => setSheet('stickers')}><Sticker size={19} /></ComposerBtn>
           <textarea
+            ref={input}
             value={text}
             onChange={(e) => onType(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault()
-                const draft = text
-                setText('')
-                send(draft).then((ok) => !ok && setText((t) => t || draft))
+                sendText()
+              }
+              if (e.key === 'Escape' && replyTo) {
+                e.stopPropagation()
+                setReplyTo(null)
               }
             }}
             rows={1}
@@ -355,12 +413,88 @@ export default function Chat() {
         </div>
       </Sheet>
 
+      <StickerSheet
+        open={sheet === 'stickers'}
+        uid={me}
+        onClose={() => setSheet(null)}
+        onPick={(src) => {
+          send('Sticker', 'sticker', { src }, replyTo?.id ?? null)
+          setReplyTo(null)
+          setSheet(null)
+        }}
+      />
+
       <MeetupSheet open={sheet === 'meetup'} onClose={() => setSheet(null)} onSend={(body, meta) => { send(body, 'meetup', meta); setSheet(null) }} />
     </div>
   )
 }
 
-function Bubble({ m, mine, matchId }: { m: Message; mine: boolean; matchId: string }) {
+type QuoteRef = { m: Message | null; name: string } | null
+
+/** Swipe a message right (or use the hover arrow on a computer) to reply to it. */
+function SwipeReply({ children, mine, disabled, onReply, flash, id }: { children: React.ReactNode; mine: boolean; disabled: boolean; onReply: () => void; flash: boolean; id: string }) {
+  const x = useMotionValue(0)
+  const hint = useTransform(x, [0, 56], [0, 1])
+  const hintScale = useTransform(x, [0, 56], [0.5, 1])
+  return (
+    <div id={id} className={`group relative flex w-full items-center rounded-[20px] transition-colors duration-500 ${mine ? 'justify-end' : 'justify-start'} ${flash ? 'bg-ember/[0.12]' : ''}`}>
+      <motion.span style={{ opacity: hint, scale: hintScale }} className="pointer-events-none absolute left-0 grid h-8 w-8 place-items-center rounded-full bg-cream/[0.08] text-ember-300">
+        <ArrowBendUpLeft size={16} />
+      </motion.span>
+      {!disabled && mine && (
+        <button type="button" onClick={onReply} className="mr-1 hidden h-8 w-8 shrink-0 place-items-center rounded-full text-dusk-500 hover:bg-cream/[0.07] hover:text-cream lg:group-hover:grid" aria-label="Reply"><ArrowBendUpLeft size={16} /></button>
+      )}
+      <motion.div
+        drag={disabled ? false : 'x'}
+        dragDirectionLock
+        dragConstraints={{ left: 0, right: 0 }}
+        dragElastic={{ left: 0, right: 0.45 }}
+        dragSnapToOrigin
+        style={{ x }}
+        onDragEnd={(_, info) => info.offset.x > 56 && onReply()}
+        className={`flex min-w-0 max-w-[82%] touch-pan-y ${mine ? 'justify-end' : 'justify-start'}`}
+      >
+        {children}
+      </motion.div>
+      {!disabled && !mine && (
+        <button type="button" onClick={onReply} className="ml-1 hidden h-8 w-8 shrink-0 place-items-center rounded-full text-dusk-500 hover:bg-cream/[0.07] hover:text-cream lg:group-hover:grid" aria-label="Reply"><ArrowBendUpLeft size={16} /></button>
+      )}
+    </div>
+  )
+}
+
+/** The message being answered, shown small at the top of a reply. */
+function Quote({ q, mine, onQuote }: { q: NonNullable<QuoteRef>; mine: boolean; onQuote: (id: string) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => q.m && onQuote(q.m.id)}
+      className={`mb-1.5 block w-full min-w-[120px] rounded-[10px] px-2.5 py-1.5 text-left text-[12.5px] leading-snug ${mine ? 'bg-cocoa/[0.12] text-cocoa/80 shadow-[inset_2px_0_0_rgba(42,18,16,.45)]' : 'bg-cream/[0.06] text-dusk-300 shadow-[inset_2px_0_0_#FF6B5B]'}`}
+    >
+      <span className={`block font-semibold ${mine ? 'text-cocoa' : 'text-ember-300'}`}>{q.name}</span>
+      <span className="line-clamp-2">{q.m ? snippet(q.m) : 'Original message'}</span>
+    </button>
+  )
+}
+
+/** Stickers from the other person's own photos stay blurred until tapped (pack stickers never are). */
+function StickerBubble({ m, mine, quote, onQuote }: { m: Message; mine: boolean; quote: QuoteRef; onQuote: (id: string) => void }) {
+  const custom = !!m.meta.custom
+  const [shown, setShown] = useState(mine || !custom)
+  return (
+    <div className={`flex flex-col ${mine ? 'items-end' : 'items-start'} ${m.id.startsWith('tmp') ? 'opacity-70' : ''}`}>
+      {quote && <div className="w-[170px]"><Quote q={quote} mine={false} onQuote={onQuote} /></div>}
+      <button type="button" onClick={() => setShown(true)} disabled={shown} className="relative h-[150px] w-[150px] overflow-hidden rounded-[18px]" aria-label={shown ? 'Sticker' : 'Tap to view sticker'}>
+        <img src={String(m.meta.src ?? '')} alt="Sticker" draggable={false} className={`h-full w-full object-contain ${shown ? '' : 'scale-110 blur-xl'}`} />
+        {!shown && <span className="absolute inset-0 grid place-items-center bg-ink/30 text-[12px] font-medium text-cream">Tap to view</span>}
+      </button>
+      <span className="mt-0.5 text-[10px] text-dusk-500">{clockTime(m.created_at)}</span>
+    </div>
+  )
+}
+
+function Bubble({ m, mine, matchId, quote, onQuote }: { m: Message; mine: boolean; matchId: string; quote: QuoteRef; onQuote: (id: string) => void }) {
+  if (m.kind === 'sticker') return <StickerBubble m={m} mine={mine} quote={quote} onQuote={onQuote} />
   if (m.kind === 'call') {
     const Icon = mine ? PhoneOutgoing : PhoneIncoming
     return (
@@ -391,7 +525,8 @@ function Bubble({ m, mine, matchId }: { m: Message; mine: boolean; matchId: stri
     )
   }
   return (
-    <div className={`max-w-[78%] whitespace-pre-wrap break-words px-[13px] py-[9px] text-[14.5px] leading-[1.45] ${mine ? 'rounded-[18px_18px_6px_18px] bg-ember-grad text-cocoa' : 'rounded-[18px_18px_18px_6px] bg-surface text-cream shadow-[inset_0_0_0_1px_rgba(255,236,220,.06)]'} ${m.id.startsWith('tmp') ? 'opacity-70' : ''}`}>
+    <div className={`max-w-full whitespace-pre-wrap break-words px-[13px] py-[9px] text-[14.5px] leading-[1.45] ${mine ? 'rounded-[18px_18px_6px_18px] bg-ember-grad text-cocoa' : 'rounded-[18px_18px_18px_6px] bg-surface text-cream shadow-[inset_0_0_0_1px_rgba(255,236,220,.06)]'} ${m.id.startsWith('tmp') ? 'opacity-70' : ''}`}>
+      {quote && <Quote q={quote} mine={mine} onQuote={onQuote} />}
       {m.kind === 'icebreaker' && <span className={`mb-0.5 flex items-center gap-1 text-[10px] uppercase tracking-[0.1em] ${mine ? 'text-cocoa/70' : 'text-ember-300'}`}><Sparkle size={11} weight="fill" /> Icebreaker</span>}
       {m.body}
       <span className={`ml-2 inline-block text-[10px] ${mine ? 'text-cocoa/60' : 'text-dusk-500'}`}>{clockTime(m.created_at)}</span>

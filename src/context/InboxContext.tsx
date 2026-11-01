@@ -93,7 +93,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
             .sort((a, b) => +new Date(b.last_message_at) - +new Date(a.last_message_at)),
         )
         if (m.sender_id !== me && !isActive && m.kind !== 'call') {
-          toast(discreetRef.current ? 'New note in your planner' : `${displayName(known.peer)}: ${m.body.slice(0, 60)}`)
+          toast(discreetRef.current ? 'New note in your planner' : `${displayName(known.peer)}: ${m.kind === 'sticker' ? 'sent a sticker' : m.body.slice(0, 60)}`)
           if (navigator.vibrate) navigator.vibrate(30)
         }
       })

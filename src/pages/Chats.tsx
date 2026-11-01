@@ -20,6 +20,7 @@ function preview(m: MatchWithPeer, me: string | undefined, discreet: boolean) {
   const mine = m.last.sender_id === me ? 'You: ' : ''
   if (m.last.kind === 'call') return `${mine}${m.last.body}`
   if (m.last.kind === 'meetup') return `${mine}Meetup plan`
+  if (m.last.kind === 'sticker') return `${mine}Sent a sticker`
   return mine + m.last.body
 }
 
