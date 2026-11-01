@@ -280,6 +280,12 @@ export default function Auth() {
                     </button>
                   )}
                 </p>
+                {cooldown <= 0 && (
+                  <div className="mt-4 rounded-[14px] bg-cream/[0.04] p-3.5 text-[13px] leading-snug text-dusk-400 shadow-[inset_0_0_0_1px_rgba(255,236,220,.08)]">
+                    <p className="font-semibold text-dusk-200">Still nothing?</p>
+                    <p className="mt-1">Check Spam or Junk, and search your inbox for “dorcmeet”. Some Babcock inboxes block emails from outside the school. If yours does, email <a href="mailto:support@dorcmeet.com" className="text-gold underline underline-offset-2">support@dorcmeet.com</a> and we’ll help you get in.</p>
+                  </div>
+                )}
               </motion.div>
             )}
           </AnimatePresence>
