@@ -69,6 +69,8 @@ export function UserSheet({ userId, email, onClose, onChanged }: { userId: strin
 
           <PlanPanel profile={p} onChanged={(until) => { setP({ ...p, plus_until: until }); onChanged() }} />
 
+          <GenderPanel profile={p} onChanged={(gender) => { setP({ ...p, gender }); onChanged() }} />
+
           {p.id !== session?.user.id && (
             <div className="rounded-3xl border border-line bg-cream/[0.03] p-4">
               <p className="font-semibold">Moderation</p>
@@ -92,6 +94,55 @@ export function UserSheet({ userId, email, onClose, onChanged }: { userId: strin
         </div>
       )}
     </Sheet>
+  )
+}
+
+const GENDER_NAME = { male: 'Guy', female: 'Lady' } as const
+
+/** Students can't change their gender after onboarding (matching is guys with ladies), so mistakes are fixed here. */
+function GenderPanel({ profile, onChanged }: { profile: Profile; onChanged: (gender: 'male' | 'female') => void }) {
+  const toast = useToast()
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const change = async (gender: 'male' | 'female') => {
+    if (gender === profile.gender) return
+    const who = profile.first_name || 'this student'
+    if (!confirm(`Change ${who} to ${GENDER_NAME[gender]}? They'll start seeing ${gender === 'male' ? 'ladies' : 'guys'} in Discover. Existing chats stay.`)) return
+    setBusy(true)
+    try {
+      await adminApi.setGender(profile.id, gender, note.trim())
+      toast(`${who} is now listed as a ${GENDER_NAME[gender]}`, 'success')
+      setNote('')
+      onChanged(gender)
+    } catch (e) {
+      toast((e as Error).message, 'error')
+    }
+    setBusy(false)
+  }
+
+  return (
+    <div className="rounded-3xl border border-line bg-cream/[0.03] p-4">
+      <p className="font-semibold">Gender</p>
+      <p className="mt-1 text-sm text-mist">
+        Matching is guys with ladies, and students can’t change this themselves after setup. Fix a mistake here; it’s recorded in the log.
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {(['male', 'female'] as const).map((g) => (
+          <button
+            key={g}
+            type="button"
+            disabled={busy}
+            onClick={() => change(g)}
+            className={`h-11 rounded-[14px] bg-surface text-sm font-medium transition ${profile.gender === g ? 'text-ember shadow-[inset_0_0_0_1px_#FF6B5B]' : 'text-cream shadow-[inset_0_0_0_1px_rgba(255,236,220,.12)] hover:bg-cream/[0.06]'}`}
+          >
+            {GENDER_NAME[g]}
+            {profile.gender === g && ' · current'}
+          </button>
+        ))}
+      </div>
+      <input className="input mt-3" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why? For the audit log (optional)" maxLength={200} />
+    </div>
   )
 }
 

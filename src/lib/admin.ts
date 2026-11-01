@@ -115,6 +115,9 @@ export const adminApi = {
   grant: async (email: string) => unwrap(await supabase.rpc('admin_grant', { p_email: email })),
   setPlus: async (target: string, plan: PlanChoice, until: string | null, note = '') =>
     unwrap<string | null>(await supabase.rpc('admin_set_plus', { target, p_plan: plan, p_until: until, note })),
+  /** corrects a student's gender (they can't change it themselves after onboarding) */
+  setGender: async (target: string, gender: 'male' | 'female', note = '') =>
+    unwrap(await supabase.rpc('admin_set_gender', { target, p_gender: gender, note })),
   /** turns off a student's Paystack auto-renew (Plus they've paid for stays) */
   cancelRenew: async (target: string) => {
     const { error } = await supabase.functions.invoke('billing', { body: { action: 'admin_cancel', target } })
@@ -132,4 +135,5 @@ export const ACTION_LABELS: Record<string, string> = {
   plus_set: 'Changed the plan of',
   plus_removed: 'Ended Plus for',
   renew_cancelled: 'Turned off auto-renew for',
+  gender_set: 'Changed the gender of',
 }
