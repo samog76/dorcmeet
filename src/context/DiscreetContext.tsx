@@ -40,10 +40,15 @@ export function DiscreetProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
     const disguise = discreet || hidden
     document.title = disguise ? 'Study Planner' : TITLE
-    if (icon) icon.href = disguise ? '/notes.svg' : '/icon.svg'
+    // every favicon (ico, png, svg) turns into the notes icon, and back to its own file after
+    for (const icon of document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]')) {
+      icon.dataset.href ??= icon.getAttribute('href') ?? ''
+      icon.dataset.type ??= icon.type
+      icon.href = disguise ? '/notes.svg' : icon.dataset.href
+      icon.type = disguise ? 'image/svg+xml' : icon.dataset.type
+    }
   }, [discreet, hidden])
 
   useEffect(() => {

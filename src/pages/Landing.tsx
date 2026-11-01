@@ -152,7 +152,7 @@ export default function Landing() {
         <Link to="/auth?mode=signup" className="btn-primary mt-5 h-11 px-5 text-[15px]">
           Join dorcmeet <ArrowRight size={16} />
         </Link>
-        <p className="mt-[34px] text-[11px] leading-relaxed text-dusk-600">
+        <p data-nosnippet className="mt-[34px] text-[11px] leading-relaxed text-dusk-600">
           dorcmeet is an independent student project and is not affiliated with or endorsed by Babcock University. Please keep to the Student Handbook.
         </p>
         <p className="mt-2 text-[11px] text-dusk-600">
