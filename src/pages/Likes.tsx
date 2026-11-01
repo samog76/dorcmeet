@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import { CrownSimple, Heart, LockSimple, StarFour, X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import type { Profile } from '../lib/types'
 import { isPlus, type CrushHint } from '../lib/plus'
@@ -17,9 +17,8 @@ import { PageHeader } from '../components/PageHeader'
 
 export default function Likes() {
   const { profile } = useAuth()
-  const { refresh, ownMatches, crushCount } = useInbox()
+  const { refresh, ownMatches, crushCount, celebrate } = useInbox()
   const toast = useToast()
-  const navigate = useNavigate()
   const plus = isPlus(profile)
   const [count, setCount] = useState<number | null>(null)
   const [people, setPeople] = useState<Profile[] | null>(null)
@@ -47,8 +46,8 @@ export default function Likes() {
     if (error) return toast(error.message, 'error')
     if (data?.matched) {
       ownMatches.current.add(data.match_id)
-      await refresh()
-      toast(`You and ${p.first_name || p.alias} are connected`, 'success', () => navigate(`/app/chat/${data.match_id}`))
+      celebrate({ peer: p, matchId: data.match_id, crush: !!data.crush })
+      refresh()
     }
   }
 

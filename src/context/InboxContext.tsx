@@ -18,8 +18,38 @@ interface InboxState {
   onMessage: (cb: MessageListener) => () => void
   markRead: (matchId: string) => void
   activeMatch: React.MutableRefObject<string | null>
-  /** matches this device just created by swiping (it shows its own celebration) */
+  /** matches this device just created by swiping */
   ownMatches: React.MutableRefObject<Set<string>>
+  /** the "It's mutual" celebration being shown, if any */
+  celebration: Celebration | null
+  /** show the celebration for a new match (ignored if it's already been shown) */
+  celebrate: (c: Celebration) => void
+  /** close the celebration (the next waiting one, if any, follows) */
+  endCelebration: () => void
+}
+
+export interface Celebration {
+  peer: Profile
+  matchId: string
+  crush: boolean
+}
+
+// matches this device has already celebrated (or that existed before it started tracking), per account
+const seenKey = (me: string) => `dm.matches.seen.${me}`
+function loadSeen(me: string): Set<string> | null {
+  try {
+    const raw = localStorage.getItem(seenKey(me))
+    return raw ? new Set(JSON.parse(raw) as string[]) : null
+  } catch {
+    return null
+  }
+}
+function saveSeen(me: string, seen: Set<string>) {
+  try {
+    localStorage.setItem(seenKey(me), JSON.stringify([...seen].slice(-300)))
+  } catch {
+    /* private mode: they may see a celebration again, that's all */
+  }
 }
 
 const Ctx = createContext<InboxState | null>(null)
@@ -39,10 +69,54 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   const ownMatches = useRef(new Set<string>())
   const matchesRef = useRef(matches)
   matchesRef.current = matches
+  const [celebration, setCelebration] = useState<Celebration | null>(null)
+  const waiting = useRef<Celebration[]>([])
+  const seen = useRef<Set<string> | null>(null)
 
+  const celebrate = useCallback(
+    (c: Celebration) => {
+      if (!me) return
+      seen.current ??= loadSeen(me) ?? new Set()
+      if (seen.current.has(c.matchId)) return
+      seen.current.add(c.matchId)
+      saveSeen(me, seen.current)
+      setCelebration((cur) => {
+        if (!cur) return c
+        waiting.current.push(c)
+        return cur
+      })
+    },
+    [me],
+  )
+  const endCelebration = useCallback(() => setCelebration(waiting.current.shift() ?? null), [])
+
+  // celebrate matches this device hasn't shown yet (e.g. the other person matched while we were away)
+  const announceNew = useCallback(
+    (list: MatchWithPeer[]) => {
+      // ignore a stale list left over from another account
+      if (!me || list.some((m) => m.user_a !== me && m.user_b !== me)) return
+      const stored = seen.current ?? loadSeen(me)
+      if (!stored) {
+        // first time on this device: everything so far counts as already seen
+        seen.current = new Set(list.map((m) => m.id))
+        saveSeen(me, seen.current)
+        return
+      }
+      seen.current = stored
+      // in discreet mode nothing pops up; they're celebrated once it's switched off
+      if (discreetRef.current) return
+      const fresh = list.filter((m) => !stored.has(m.id) && !ownMatches.current.has(m.id))
+      fresh.sort((a, b) => a.created_at.localeCompare(b.created_at))
+      // a long time away shouldn't mean a long line of pop-ups: the newest three, the rest just appear in Chats
+      for (const m of fresh.slice(0, -3)) stored.add(m.id)
+      for (const m of fresh.slice(-3)) celebrate({ peer: m.peer, matchId: m.id, crush: m.via_crush })
+      saveSeen(me, stored)
+    },
+    [me, celebrate],
+  )
   const refresh = useCallback(async () => {
     if (!me) return
-    const { data: ms } = await supabase.from('matches').select('*').order('last_message_at', { ascending: false })
+    const { data: ms, error: msError } = await supabase.from('matches').select('*').order('last_message_at', { ascending: false })
     const list = (ms ?? []) as Match[]
     const peerIds = list.map((m) => (m.user_a === me ? m.user_b : m.user_a))
     const [{ data: peers }, { data: summary }, { data: crushes }] = await Promise.all([
@@ -62,8 +136,22 @@ export function InboxProvider({ children }: { children: ReactNode }) {
       })
       .filter(Boolean) as MatchWithPeer[]
     setMatches(enriched)
+    // a failed load must not count as "no matches yet"
+    if (!msError) announceNew(enriched)
     setCrushCount(typeof crushes === 'number' ? crushes : 0)
     setLoading(false)
+  }, [me, announceNew])
+
+  // matches that arrived while discreet mode was on pop up once it's switched off
+  useEffect(() => {
+    if (!discreet && !loading) announceNew(matchesRef.current)
+  }, [discreet, loading, announceNew])
+
+  // another account signing in on this device starts with its own list
+  useEffect(() => {
+    seen.current = null
+    waiting.current = []
+    setCelebration(null)
   }, [me])
 
   useEffect(() => {
@@ -98,11 +186,12 @@ export function InboxProvider({ children }: { children: ReactNode }) {
         }
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'matches' }, (p) => {
-        refresh()
         const id = (p.new as Match).id
-        // the swipe RPC usually returns before this event; give it a moment before deciding
+        // the swipe RPC usually returns before this event; wait a moment so a match made on this
+        // device celebrates from the swipe, then the refreshed list pops up anything new
         setTimeout(() => {
-          if (!ownMatches.current.has(id)) toast(discreetRef.current ? 'Planner synced' : 'You have a new connection', 'success')
+          if (discreetRef.current && !ownMatches.current.has(id)) toast('Planner synced', 'success')
+          refresh()
         }, 800)
       })
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'matches' }, () => refresh())
@@ -140,7 +229,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   }, [me])
 
   return (
-    <Ctx.Provider value={{ matches, loading, unreadTotal, crushCount, refresh, onMessage, markRead, activeMatch, ownMatches }}>
+    <Ctx.Provider value={{ matches, loading, unreadTotal, crushCount, refresh, onMessage, markRead, activeMatch, ownMatches, celebration, celebrate, endCelebration }}>
       {children}
     </Ctx.Provider>
   )

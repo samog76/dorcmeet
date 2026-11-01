@@ -19,6 +19,8 @@ import { useAnnouncements } from '../hooks/useAnnouncements'
 import { useAppUpdate } from '../hooks/useAppUpdate'
 import { useWarnings } from '../hooks/useWarnings'
 import { WarningNotice } from './WarningNotice'
+import { MatchCelebration } from './MatchCelebration'
+import { useVtNavigate } from '../hooks/useVtNavigate'
 
 const NAV: { to: string; label: string; icon: Icon; end?: boolean; desktopOnly?: boolean }[] = [
   { to: '/app', label: 'Discover', icon: Compass, end: true },
@@ -36,7 +38,8 @@ const activeIndex = (list: typeof NAV, path: string) =>
 export function AppShell() {
   const { profile, isAdmin, session } = useAuth()
   useShareSpot(session?.user.id)
-  const { unreadTotal, crushCount } = useInbox()
+  const { unreadTotal, crushCount, celebration, endCelebration } = useInbox()
+  const vtNavigate = useVtNavigate()
   const news = useAnnouncements(session?.user.id)
   const update = useAppUpdate()
   const warnings = useWarnings(session?.user.id)
@@ -247,6 +250,17 @@ export function AppShell() {
         <CampusPrompt />
         {!hidden && <WarningNotice warning={warnings.current} onAck={warnings.ack} />}
         <AnnouncementsSheet items={news.items} open={news.open} onClose={news.close} newSince={news.newSince} />
+        <MatchCelebration
+          me={profile}
+          peer={hidden ? null : (celebration?.peer ?? null)}
+          crush={!!celebration?.crush}
+          onClose={endCelebration}
+          onChat={() => {
+            const id = celebration?.matchId
+            endCelebration()
+            if (id) vtNavigate(`/app/chat/${id}`)
+          }}
+        />
 
         {/* phone tab bar: floats 22px above the bottom, an indicator line springs between tabs */}
         {!immersive && (

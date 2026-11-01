@@ -2,7 +2,6 @@ import { AnimatePresence, motion, useMotionValue } from 'framer-motion'
 import { ArrowCounterClockwise, ArrowUUpLeft, CrownSimple, EnvelopeSimpleOpen, Heart, LockSimple, SlidersHorizontal, StarFour, X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useVtNavigate } from '../hooks/useVtNavigate'
 import { supabase } from '../lib/supabase'
 import type { Intent, Profile } from '../lib/types'
 import { ALL_HALLS, INTENTS, INTERESTS, LEVELS, SCHOOLS } from '../lib/campus'
@@ -14,7 +13,6 @@ import { useToast } from '../context/ToastContext'
 import { SwipeCard, type SwipeCardHandle, type SwipeDir } from '../components/SwipeCard'
 import { Sheet } from '../components/Sheet'
 import { ProfileOverlay } from '../components/ProfileOverlay'
-import { MatchCelebration } from '../components/MatchCelebration'
 import { Empty } from '../components/Empty'
 import { Spinner } from '../components/Spinner'
 import { PageHeader } from '../components/PageHeader'
@@ -25,14 +23,13 @@ const NO_FILTERS: Filters = { level: null, faculty: null, hall: null, interest: 
 
 export default function Discover() {
   const { profile } = useAuth()
-  const { refresh, ownMatches } = useInbox()
+  const { refresh, ownMatches, celebrate, celebration } = useInbox()
   const toast = useToast()
   const navigate = useNavigate()
   const [intent, setIntent] = useState<Intent | null>(null)
   const [deck, setDeck] = useState<Profile[]>([])
   const [loading, setLoading] = useState(true)
   const [viewing, setViewing] = useState<Profile | null>(null)
-  const [celebrate, setCelebrate] = useState<{ peer: Profile; matchId: string; crush: boolean } | null>(null)
   const [browseSabbath, setBrowseSabbath] = useState(false)
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const [filterOpen, setFilterOpen] = useState(false)
@@ -45,7 +42,6 @@ export default function Discover() {
   const activeFilters = plus ? Object.values(filters).filter((v) => v !== null).length : 0
   const top = useRef<SwipeCardHandle>(null)
   const pull = useMotionValue(0)
-  const vtNavigate = useVtNavigate()
   const seen = useRef(new Set<string>())
   const fetching = useRef(false)
   const request = useRef(0)
@@ -115,7 +111,7 @@ export default function Discover() {
     if (dir === 'crush' && !data?.matched) toast('Crush saved. They’ll never know — unless it’s mutual.', 'success')
     if (data?.matched) {
       ownMatches.current.add(data.match_id)
-      setCelebrate({ peer: p, matchId: data.match_id, crush: !!data.crush })
+      celebrate({ peer: p, matchId: data.match_id, crush: !!data.crush })
       refresh()
     }
   }
@@ -134,14 +130,14 @@ export default function Discover() {
   // keyboard: ← pass, → connect, ↑ crush
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (viewing || celebrate || (e.target as HTMLElement).closest('input,textarea,select')) return
+      if (viewing || celebration || (e.target as HTMLElement).closest('input,textarea,select')) return
       if (e.key === 'ArrowLeft') top.current?.fling('pass')
       if (e.key === 'ArrowRight') top.current?.fling('like')
       if (e.key === 'ArrowUp') top.current?.fling('crush')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [viewing, celebrate])
+  }, [viewing, celebration])
 
   const shared = useMemo(() => {
     const mine = new Set(profile?.interests ?? [])
@@ -283,18 +279,6 @@ export default function Discover() {
           <button className="btn-primary" onClick={() => setFilterOpen(false)}>Done</button>
         </div>
       </Sheet>
-
-      <MatchCelebration
-        me={profile}
-        peer={celebrate?.peer ?? null}
-        crush={!!celebrate?.crush}
-        onClose={() => setCelebrate(null)}
-        onChat={() => {
-          const id = celebrate?.matchId
-          setCelebrate(null)
-          if (id) vtNavigate(`/app/chat/${id}`)
-        }}
-      />
     </div>
   )
 }
