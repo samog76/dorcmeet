@@ -12,6 +12,9 @@
 // Matches: the on_match_push trigger sends { match_id, notify: [user ids] } when two people both said
 // yes; each of them gets "It's mutual" and the notification opens their chats, where it celebrates.
 //
+// Likes: the on_like_push trigger sends { liked_user, pending } when someone swiped right on a student
+// (at most every 3 hours). It never says who: that stays secret unless it's mutual or they have Plus.
+//
 // Privacy: by default a notification only says "You have a new message". Devices that turned on
 // previews get the sender's name and text; devices installed with the disguised Planner icon get
 // "You have a new note" and open into the planner.
@@ -176,6 +179,30 @@ async function sendMatch(matchId: string, notify: unknown[] | null) {
   return json(200, { sent })
 }
 
+async function sendLike(userId: string, pending: number) {
+  const [{ data: me }, { data: subs }] = await Promise.all([
+    admin.from('profiles').select('plus_until').eq('id', userId).maybeSingle(),
+    admin.from('push_subscriptions').select('*').eq('user_id', userId).eq('disguise', false),
+  ])
+  if (!subs?.length) return json(200, { sent: 0 })
+  // Plus shows who on "Wants to connect"; everyone else finds them by swiping
+  const url = me?.plus_until && new Date(me.plus_until) > new Date() ? '/app/likes' : '/app'
+  const who = pending > 1 ? `${pending} people said yes to you` : 'Someone said yes to you'
+  const sent = await deliver(
+    subs,
+    (s) => ({
+      ...(s.show_preview
+        ? { title: `${who} 💛`, body: 'Keep swiping. If you say yes to them too, it’s a match.' }
+        : { title: 'dorcmeet', body: 'Someone new is interested 👀' }),
+      icon: '/icons/icon-192.png',
+      url,
+      tag: 'likes',
+    }),
+    60 * 60 * 6,
+  )
+  return json(200, { sent })
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return new Response('method', { status: 405 })
@@ -193,6 +220,7 @@ Deno.serve(async (req) => {
   if (typeof body.test_user_id === 'string') return sendTest(body.test_user_id)
   if (typeof body.announce_id === 'string') return sendAnnouncement(null, body.announce_id)
 
+  if (typeof body.liked_user === 'string') return sendLike(body.liked_user, Math.max(1, Number(body.pending) || 1))
   if (typeof body.match_id === 'string') return sendMatch(body.match_id, Array.isArray(body.notify) ? body.notify : null)
 
   const { message_id } = body
