@@ -6,7 +6,8 @@
 // same for one account from the database.
 //
 // Announcements: an admin sends { announce: <announcement id> } with their own access token to push a
-// published announcement to every student's devices, once (pushed_at is claimed atomically).
+// published announcement to every student's devices, once (pushed_at is claimed atomically). The hook
+// secret plus { announce_id } does the same from the database.
 //
 // Matches: the on_match_push trigger sends { match_id, notify: [user ids] } when two people both said
 // yes; each of them gets "It's mutual" and the notification opens their chats, where it celebrates.
@@ -83,9 +84,12 @@ async function deliver(subs: Sub[], payloadFor: (s: Sub) => Record<string, unkno
 }
 
 /** An admin pushes a published announcement to every student, once. */
-async function sendAnnouncement(adminId: string, id: string) {
-  const { data: isAdmin } = await admin.from('admins').select('user_id').eq('user_id', adminId).maybeSingle()
-  if (!isAdmin) return json(403, { error: 'not_allowed' })
+// adminId null: sent from the database with the hook secret (by the dorcmeet team, not a student)
+async function sendAnnouncement(adminId: string | null, id: string) {
+  if (adminId) {
+    const { data: isAdmin } = await admin.from('admins').select('user_id').eq('user_id', adminId).maybeSingle()
+    if (!isAdmin) return json(403, { error: 'not_allowed' })
+  }
   // claim it first, so two clicks (or two admins) can never send the same post twice
   const { data: ann } = await admin.from('announcements').update({ pushed_at: new Date().toISOString() })
     .eq('id', id).eq('published', true).is('pushed_at', null).select('id, title, body').maybeSingle()
@@ -187,6 +191,7 @@ Deno.serve(async (req) => {
 
   if (!cfg.push_hook_secret || !timingSafeEqual(req.headers.get('x-hook-secret') ?? '', cfg.push_hook_secret)) return new Response('forbidden', { status: 401 })
   if (typeof body.test_user_id === 'string') return sendTest(body.test_user_id)
+  if (typeof body.announce_id === 'string') return sendAnnouncement(null, body.announce_id)
 
   if (typeof body.match_id === 'string') return sendMatch(body.match_id, Array.isArray(body.notify) ? body.notify : null)
 
