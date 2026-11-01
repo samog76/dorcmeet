@@ -30,9 +30,9 @@ export default function Me() {
   const { discreet, setDiscreet } = useDiscreet()
   const toast = useToast()
   const location = useLocation()
-  // /app/notifications lands here on Settings with the notifications switch in view
+  // /app/notifications and /app/photos land here on Settings or Edit, with that part in view
   const focus = (location.state as { focus?: string } | null)?.focus
-  const [tab, setTab] = useState<(typeof TABS)[number]>(focus === 'notifications' ? 'Settings' : 'Preview')
+  const [tab, setTab] = useState<(typeof TABS)[number]>(focus === 'notifications' ? 'Settings' : focus === 'photos' ? 'Edit' : 'Preview')
   const [d, setD] = useState<Draft | null>(null)
   const [busy, setBusy] = useState(false)
   const [installOpen, setInstallOpen] = useState(false)

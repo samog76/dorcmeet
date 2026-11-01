@@ -143,6 +143,7 @@ export default function App() {
                       <Route path="plus" element={<Plus />} />
                       <Route path="likes" element={<Likes />} />
                       <Route path="notifications" element={<Navigate to="/app/me" replace state={{ focus: 'notifications' }} />} />
+                      <Route path="photos" element={<Navigate to="/app/me" replace state={{ focus: 'photos' }} />} />
                     </Route>
                   </Route>
                   <Route path="*" element={<Navigate to="/" replace />} />
