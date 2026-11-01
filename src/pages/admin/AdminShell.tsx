@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { ArrowLeft, CalendarDots, Flag, Scroll, ShieldCheck, SquaresFour, UsersThree, Wallet } from '@phosphor-icons/react'
+import { ArrowLeft, CalendarDots, Flag, Megaphone, Scroll, ShieldCheck, SquaresFour, UsersThree, Wallet } from '@phosphor-icons/react'
 import { NavLink, Navigate, useLocation, useOutlet } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
@@ -12,6 +12,7 @@ const NAV = [
   { to: '/admin/reports', label: 'Reports', icon: Flag },
   { to: '/admin/users', label: 'Users', icon: UsersThree },
   { to: '/admin/hangouts', label: 'Hangouts', icon: CalendarDots },
+  { to: '/admin/announcements', label: 'Announcements', icon: Megaphone },
   { to: '/admin/payments', label: 'Payments', icon: Wallet },
   { to: '/admin/log', label: 'Audit log', icon: Scroll },
 ]

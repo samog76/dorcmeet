@@ -31,6 +31,7 @@ const AdminOverview = lazy(() => import('./pages/admin/Overview'))
 const AdminReports = lazy(() => import('./pages/admin/Reports'))
 const AdminUsers = lazy(() => import('./pages/admin/Users'))
 const AdminHangouts = lazy(() => import('./pages/admin/Hangouts'))
+const AdminAnnouncements = lazy(() => import('./pages/admin/Announcements'))
 const AdminLog = lazy(() => import('./pages/admin/Log'))
 
 function PublicOnly({ children }: { children: React.ReactNode }) {
@@ -119,6 +120,7 @@ export default function App() {
                       <Route path="reports" element={<AdminReports />} />
                       <Route path="users" element={<AdminUsers />} />
                       <Route path="hangouts" element={<AdminHangouts />} />
+                      <Route path="announcements" element={<AdminAnnouncements />} />
                       <Route path="log" element={<AdminLog />} />
                       <Route path="payments" element={<AdminPayments />} />
                     </Route>

@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight } from '@phosphor-icons/react'
+import { ArrowLeft, ArrowRight, CheckCircle, StarFour } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -16,7 +16,7 @@ const STEPS = [
   { title: 'Your campus', sub: 'Main campus or Iperu — find people on your floor of the library, or across campus.' },
   { title: 'What brings you here?', sub: 'Pick as many as you like. You can change this anytime.' },
   { title: 'Things you’re into', sub: 'Pick at least three.' },
-  { title: 'Add a few photos', sub: 'Faces help. Blur them until you connect if you prefer.' },
+  { title: 'Add a few photos', sub: 'Profiles with a photo get more matches. It’s easier to say hi to a face than a letter.' },
   { title: 'A little about you', sub: 'Prompts make conversations easier to start.' },
 ]
 
@@ -107,6 +107,16 @@ export default function Onboarding() {
               {step === 3 && <InterestFields d={d} set={set} />}
               {step === 4 && session && (
                 <div className="flex flex-col gap-4">
+                  {d.photos.length === 0 ? (
+                    <div className="flex items-start gap-3 rounded-[14px] bg-[color-mix(in_srgb,#FF6B5B_9%,#2C1F21)] p-3.5 shadow-[inset_0_0_0_1px_#5E2620]">
+                      <StarFour size={18} weight="fill" className="mt-0.5 shrink-0 text-ember" />
+                      <p className="text-[13px] leading-snug text-ember-200">
+                        <span className="font-semibold text-cream">Add a photo to get more matches.</span> People are more likely to say hi when they can see who they’re talking to. Shy? Turn on the blur below.
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="flex items-center gap-2 text-[13px] text-mint"><CheckCircle size={16} weight="fill" /> Nice. Profiles with photos get more matches.</p>
+                  )}
                   <PhotoGrid uid={session.user.id} photos={d.photos} onChange={(photos) => set({ photos })} />
                   <div className="rounded-card bg-surface px-3.5">
                     <SettingRow title="Blur until we connect" body="People see a soft blur until you both connect." checked={d.blur_photos} onChange={(v) => set({ blur_photos: v })} />

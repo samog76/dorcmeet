@@ -1,7 +1,7 @@
 import { supabase } from './supabase'
 
 /** Resize to max 1080px and re-encode as WebP (or JPEG where the browser can't make WebP, e.g. Safari). */
-async function compress(file: File): Promise<Blob> {
+export async function compress(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file)
   const scale = Math.min(1, 1080 / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')

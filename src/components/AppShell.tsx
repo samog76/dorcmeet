@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { ChatCircle, Compass, CrownSimple, EyeSlash, MapTrifold, ShieldCheck, Sparkle, StarFour, User, UsersThree, WifiSlash, type Icon } from '@phosphor-icons/react'
+import { Bell, ChatCircle, Compass, CrownSimple, EyeSlash, MapTrifold, ShieldCheck, Sparkle, StarFour, User, UsersThree, WifiSlash, type Icon } from '@phosphor-icons/react'
 import { isPlus } from '../lib/plus'
 import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -14,6 +14,8 @@ import { CampusPrompt } from './CampusPrompt'
 import { spring } from '../lib/motion'
 import { kindFor, withViewTransition } from '../lib/viewTransition'
 import { useShareSpot } from '../hooks/useShareSpot'
+import { AnnouncementsSheet } from './Announcements'
+import { useAnnouncements } from '../hooks/useAnnouncements'
 
 const NAV: { to: string; label: string; icon: Icon; end?: boolean; desktopOnly?: boolean }[] = [
   { to: '/app', label: 'Discover', icon: Compass, end: true },
@@ -32,6 +34,7 @@ export function AppShell() {
   const { profile, isAdmin, session } = useAuth()
   useShareSpot(session?.user.id)
   const { unreadTotal, crushCount } = useInbox()
+  const news = useAnnouncements(session?.user.id)
   const { hide } = useDiscreet()
   const location = useLocation()
   const navigate = useNavigate()
@@ -126,6 +129,11 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
+        <button onClick={news.show} className="flex h-11 items-center gap-3 rounded-[14px] px-3.5 text-sm font-medium text-dusk-500 transition-colors hover:text-cream">
+          <Bell size={20} />
+          Announcements
+          {news.unread > 0 && <span className="tag-gold ml-auto">{news.unread}</span>}
+        </button>
         <NavLink to="/app/plus" className="btn-primary mt-3.5 h-10 justify-start px-3.5">
           <CrownSimple size={18} /> {plus ? 'Plus' : 'Get Plus'}
         </NavLink>
@@ -172,6 +180,10 @@ export function AppShell() {
                     </motion.span>
                   </NavLink>
                 )}
+                <button onClick={news.show} className="relative grid h-[38px] w-[38px] place-items-center rounded-full text-dusk-300 transition hover:bg-cream/[0.07] active:scale-95" aria-label={news.unread ? `Announcements, ${news.unread} new` : 'Announcements'}>
+                  <Bell size={19} />
+                  {news.unread > 0 && <span className="absolute right-[8px] top-[8px] h-2 w-2 rounded-full bg-ember shadow-[0_0_8px_#FF6B5B]" />}
+                </button>
                 <NavLink to="/app/plus" className="grid h-[38px] w-[38px] place-items-center rounded-full text-ember transition hover:bg-ember/[0.12] active:scale-95" aria-label="dorcmeet Plus">
                   <CrownSimple size={19} weight={plus ? 'fill' : 'regular'} />
                 </NavLink>
@@ -198,6 +210,7 @@ export function AppShell() {
         )}
         {!immersive && <InstallBanner />}
         <CampusPrompt />
+        <AnnouncementsSheet items={news.items} open={news.open} onClose={news.close} newSince={news.newSince} />
 
         {/* phone tab bar: floats 22px above the bottom, an indicator line springs between tabs */}
         {!immersive && (
