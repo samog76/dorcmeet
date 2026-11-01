@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Bell, ChatCircle, Compass, CrownSimple, EyeSlash, MapTrifold, ShieldCheck, Sparkle, StarFour, User, UsersThree, WifiSlash, type Icon } from '@phosphor-icons/react'
+import { ArrowClockwise, Bell, ChatCircle, Compass, CrownSimple, EyeSlash, MapTrifold, ShieldCheck, Sparkle, StarFour, User, UsersThree, WifiSlash, type Icon } from '@phosphor-icons/react'
 import { isPlus } from '../lib/plus'
 import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -16,6 +16,7 @@ import { kindFor, withViewTransition } from '../lib/viewTransition'
 import { useShareSpot } from '../hooks/useShareSpot'
 import { AnnouncementsSheet } from './Announcements'
 import { useAnnouncements } from '../hooks/useAnnouncements'
+import { useAppUpdate } from '../hooks/useAppUpdate'
 
 const NAV: { to: string; label: string; icon: Icon; end?: boolean; desktopOnly?: boolean }[] = [
   { to: '/app', label: 'Discover', icon: Compass, end: true },
@@ -35,6 +36,7 @@ export function AppShell() {
   useShareSpot(session?.user.id)
   const { unreadTotal, crushCount } = useInbox()
   const news = useAnnouncements(session?.user.id)
+  const update = useAppUpdate()
   const { hide, hidden } = useDiscreet()
   const location = useLocation()
   const navigate = useNavigate()
@@ -191,7 +193,8 @@ export function AppShell() {
             <div className="flex h-[54px] items-center justify-between px-4">
               <button onClick={logoTap} className="flex items-center gap-2" aria-label={plus ? 'dorcmeet Plus (double-tap to hide)' : 'dorcmeet (double-tap to hide)'}>
                 <LogoMark size={26} />
-                <Wordmark plus={plus} />
+                {/* the smallest phones keep just the mark so the buttons on the right have room */}
+                <Wordmark plus={plus} className="max-[359px]:hidden" />
               </button>
               <div className="flex items-center gap-1">
                 {crushCount > 0 && (
@@ -218,12 +221,19 @@ export function AppShell() {
         )}
 
         <main
-          className={`relative flex-1 ${immersive || fullBleed ? 'min-h-0' : 'pb-[calc(var(--safe-bottom)+110px)] lg:pb-8'}`}
+          className={`relative flex-1 ${immersive || fullBleed ? 'min-h-0' : 'pb-[calc(var(--safe-bottom)+110px)] lg:pb-8 [@media(max-height:480px)]:pb-[calc(var(--safe-bottom)+64px)]'}`}
           style={{ viewTransitionName: 'screen' }}
         >
           <div className="h-full">{outlet}</div>
         </main>
 
+        {update.ready && (
+          <div className="fixed inset-x-0 bottom-[calc(var(--safe-bottom)+96px)] z-[70] flex justify-center px-4 lg:bottom-6">
+            <button onClick={update.reload} className="tag-gold animate-rise gap-2 bg-night/95 px-4 py-2 text-[13px] shadow-card">
+              <ArrowClockwise size={14} /> New version of dorcmeet. Tap to refresh
+            </button>
+          </div>
+        )}
         {!online && (
           <div className="fixed inset-x-0 top-[calc(var(--safe-top)+8px)] z-[70] flex justify-center px-4">
             <span className="tag-gold bg-night/95 shadow-card"><WifiSlash size={14} /> You’re offline — reconnecting…</span>
@@ -236,8 +246,8 @@ export function AppShell() {
         {/* phone tab bar: floats 22px above the bottom, an indicator line springs between tabs */}
         {!immersive && (
           <>
-            <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[calc(var(--safe-bottom)+130px)] bg-gradient-to-t from-ink from-35% to-transparent lg:hidden" />
-            <nav className="fixed inset-x-3 bottom-[calc(var(--safe-bottom)+22px)] z-40 lg:hidden" style={{ viewTransitionName: 'tabbar' }}>
+            <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[calc(var(--safe-bottom)+130px)] bg-gradient-to-t from-ink from-35% to-transparent lg:hidden [@media(max-height:480px)]:h-[calc(var(--safe-bottom)+64px)]" />
+            <nav className="fixed inset-x-3 bottom-[calc(var(--safe-bottom)+22px)] z-40 lg:hidden [@media(max-height:480px)]:bottom-[calc(var(--safe-bottom)+6px)]" style={{ viewTransitionName: 'tabbar' }}>
               <div className="relative mx-auto flex max-w-md rounded-[22px] bg-surface/80 p-1.5 shadow-edge backdrop-blur-[24px] backdrop-saturate-[1.2]">
                 {tabIdx >= 0 && (
                   <motion.span
@@ -248,7 +258,7 @@ export function AppShell() {
                   />
                 )}
                 {TABS.map(({ to, label, icon: Icon, end }) => (
-                  <NavLink key={to} to={to} end={end} aria-label={label} className="relative flex flex-1 flex-col items-center gap-[3px] pb-1.5 pt-2 transition-transform active:scale-90">
+                  <NavLink key={to} to={to} end={end} aria-label={label} className="relative flex flex-1 flex-col items-center gap-[3px] pb-1.5 pt-2 transition-transform active:scale-90 [@media(max-height:480px)]:py-1">
                     {({ isActive }) => (
                       <>
                         <span className="relative">
@@ -259,7 +269,7 @@ export function AppShell() {
                             </span>
                           )}
                         </span>
-                        <span className={`text-[10px] font-medium ${isActive ? 'text-cream' : 'text-dusk-500'}`}>{label}</span>
+                        <span className={`text-[10px] font-medium [@media(max-height:480px)]:hidden ${isActive ? 'text-cream' : 'text-dusk-500'}`}>{label}</span>
                       </>
                     )}
                   </NavLink>

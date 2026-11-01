@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion'
-import { ArrowBendUpLeft, ArrowLeft, CalendarPlus, Camera, Crosshair, DotsThreeVertical, Flag, MapPin, PaperPlaneRight, Phone, PhoneIncoming, PhoneOutgoing, Sparkle, Sticker, User, UserMinus, VideoCamera, X } from '@phosphor-icons/react'
+import { ArrowBendUpLeft, ArrowLeft, CalendarPlus, Camera, Plus, Crosshair, DotsThreeVertical, Flag, MapPin, PaperPlaneRight, Phone, PhoneIncoming, PhoneOutgoing, Sparkle, Sticker, User, UserMinus, VideoCamera, X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useVtNavigate } from '../hooks/useVtNavigate'
@@ -57,6 +57,8 @@ export default function Chat() {
   // the message a tapped quote points at, briefly highlighted
   const [flash, setFlash] = useState<string | null>(null)
   const input = useRef<HTMLTextAreaElement>(null)
+  // phones fold the composer tools behind one + button
+  const [tools, setTools] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
   // history renders still; only messages that arrive while the chat is open get the pop-in
   const history = useRef(new Set<string>())
@@ -373,14 +375,33 @@ export default function Chat() {
             </motion.div>
           )}
         </AnimatePresence>
+        <AnimatePresence>
+          {tools && (
+            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="mx-auto max-w-[680px] overflow-hidden sm:hidden">
+              <div className="mb-2 grid grid-cols-3 gap-2">
+                {([['Stickers', 'stickers', Sticker], ['Icebreaker', 'ice', Sparkle], ['Meetup', 'meetup', CalendarPlus]] as const).map(([label, to, Icon]) => (
+                  <button key={to} type="button" onClick={() => { setSheet(to); setTools(false) }} className="flex h-12 items-center justify-center gap-2 rounded-[14px] bg-surface text-[13px] font-medium shadow-[inset_0_0_0_1px_rgba(255,236,220,.08)] active:scale-[.97]">
+                    <Icon size={18} className="text-ember" /> {label}
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
         <div className="mx-auto flex max-w-[680px] items-end gap-1.5">
-          <ComposerBtn label="Icebreakers" onClick={() => setSheet('ice')}><Sparkle size={19} /></ComposerBtn>
-          <ComposerBtn label="Plan a meetup" onClick={() => setSheet('meetup')}><CalendarPlus size={19} /></ComposerBtn>
-          <ComposerBtn label="Stickers" onClick={() => setSheet('stickers')}><Sticker size={19} /></ComposerBtn>
+          <motion.button type="button" whileTap={{ scale: 0.88 }} onClick={() => setTools((v) => !v)} className={`grid h-[42px] w-[42px] shrink-0 place-items-center rounded-full transition-[color,background-color,transform] sm:hidden ${tools ? 'rotate-45 bg-cream/[0.08] text-ember' : 'text-dusk-400'}`} aria-label={tools ? 'Close tools' : 'Stickers, icebreakers and meetups'} aria-expanded={tools}>
+            <Plus size={20} />
+          </motion.button>
+          <span className="hidden sm:contents">
+            <ComposerBtn label="Icebreakers" onClick={() => setSheet('ice')}><Sparkle size={19} /></ComposerBtn>
+            <ComposerBtn label="Plan a meetup" onClick={() => setSheet('meetup')}><CalendarPlus size={19} /></ComposerBtn>
+            <ComposerBtn label="Stickers" onClick={() => setSheet('stickers')}><Sticker size={19} /></ComposerBtn>
+          </span>
           <textarea
             ref={input}
             value={text}
             onChange={(e) => onType(e.target.value)}
+            onFocus={() => setTools(false)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault()
@@ -453,33 +474,47 @@ export default function Chat() {
 
 type QuoteRef = { m: Message | null; name: string } | null
 
-/** Swipe a message right (or use the hover arrow on a computer) to reply to it. */
+/** Swipe a message left or right (or use the hover arrow on a computer) to reply to it. */
 function SwipeReply({ children, mine, disabled, onReply, flash, id }: { children: React.ReactNode; mine: boolean; disabled: boolean; onReply: () => void; flash: boolean; id: string }) {
   const x = useMotionValue(0)
-  const hint = useTransform(x, [0, 56], [0, 1])
-  const hintScale = useTransform(x, [0, 56], [0.5, 1])
+  const fromLeft = useTransform(x, [0, 56], [0, 1])
+  const fromRight = useTransform(x, [-56, 0], [1, 0])
+  const leftScale = useTransform(x, [0, 56], [0.5, 1])
+  const rightScale = useTransform(x, [-56, 0], [1, 0.5])
+  const armed = useRef(false)
   return (
     <div id={id} className={`group relative flex w-full items-center rounded-[20px] transition-colors duration-500 ${mine ? 'justify-end' : 'justify-start'} ${flash ? 'bg-ember/[0.12]' : ''}`}>
-      <motion.span style={{ opacity: hint, scale: hintScale }} className="pointer-events-none absolute left-0 grid h-8 w-8 place-items-center rounded-full bg-cream/[0.08] text-ember-300">
+      <motion.span style={{ opacity: fromLeft, scale: leftScale }} className="pointer-events-none absolute left-1 grid h-8 w-8 place-items-center rounded-full bg-cream/[0.08] text-ember-300">
+        <ArrowBendUpLeft size={16} />
+      </motion.span>
+      <motion.span style={{ opacity: fromRight, scale: rightScale }} className="pointer-events-none absolute right-1 grid h-8 w-8 place-items-center rounded-full bg-cream/[0.08] text-ember-300">
         <ArrowBendUpLeft size={16} />
       </motion.span>
       {!disabled && mine && (
-        <button type="button" onClick={onReply} className="mr-1 hidden h-8 w-8 shrink-0 place-items-center rounded-full text-dusk-500 hover:bg-cream/[0.07] hover:text-cream lg:group-hover:grid" aria-label="Reply"><ArrowBendUpLeft size={16} /></button>
+        <button type="button" onClick={onReply} className="mr-1 hidden h-8 w-8 shrink-0 place-items-center rounded-full text-dusk-500 hover:bg-cream/[0.07] hover:text-cream [@media(hover:hover)]:group-hover:grid" aria-label="Reply"><ArrowBendUpLeft size={16} /></button>
       )}
       <motion.div
         drag={disabled ? false : 'x'}
         dragDirectionLock
         dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={{ left: 0, right: 0.45 }}
+        dragElastic={0.5}
         dragSnapToOrigin
         style={{ x }}
-        onDragEnd={(_, info) => info.offset.x > 56 && onReply()}
-        className={`flex min-w-0 max-w-[82%] touch-pan-y ${mine ? 'justify-end' : 'justify-start'}`}
+        onDragStart={() => { armed.current = false }}
+        onDrag={(_, info) => {
+          // a light buzz the moment the swipe is far enough (Android; iPhones ignore it)
+          if (!armed.current && Math.abs(info.offset.x) > 56) {
+            armed.current = true
+            navigator.vibrate?.(12)
+          }
+        }}
+        onDragEnd={(_, info) => Math.abs(info.offset.x) > 56 && onReply()}
+        className={`flex min-w-0 max-w-[82%] touch-pan-y select-none sm:select-text ${mine ? 'justify-end' : 'justify-start'}`}
       >
         {children}
       </motion.div>
       {!disabled && !mine && (
-        <button type="button" onClick={onReply} className="ml-1 hidden h-8 w-8 shrink-0 place-items-center rounded-full text-dusk-500 hover:bg-cream/[0.07] hover:text-cream lg:group-hover:grid" aria-label="Reply"><ArrowBendUpLeft size={16} /></button>
+        <button type="button" onClick={onReply} className="ml-1 hidden h-8 w-8 shrink-0 place-items-center rounded-full text-dusk-500 hover:bg-cream/[0.07] hover:text-cream [@media(hover:hover)]:group-hover:grid" aria-label="Reply"><ArrowBendUpLeft size={16} /></button>
       )}
     </div>
   )
