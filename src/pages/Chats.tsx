@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import { MagnifyingGlass, MapPin, Phone, StarFour, VideoCamera } from '@phosphor-icons/react'
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useVtNavigate } from '../hooks/useVtNavigate'
 import { useInbox } from '../context/InboxContext'
 import { useAuth } from '../context/AuthContext'
@@ -13,6 +13,8 @@ import { PushNudge } from '../components/PushNudge'
 import { displayName, timeAgo } from '../lib/util'
 import type { MatchWithPeer } from '../lib/types'
 import { PageHeader } from '../components/PageHeader'
+import { PendingYeses } from '../components/PendingYeses'
+import { supabase } from '../lib/supabase'
 
 function preview(m: MatchWithPeer, me: string | undefined, discreet: boolean) {
   if (!m.last) return m.via_crush ? 'Mutual crush — say hi' : 'New connection — say hi'
@@ -32,6 +34,13 @@ export default function Chats() {
   const navigate = useVtNavigate()
   const [q, setQ] = useState('')
   const me = session?.user.id
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'pending' ? 'pending' : 'chats'
+  const [pendingCount, setPendingCount] = useState<number | null>(null)
+  useEffect(() => {
+    supabase.rpc('my_pending').then(({ data }) => setPendingCount(Array.isArray(data) ? data.length : 0))
+  }, [matches.length])
+  const onPendingCount = useCallback((n: number) => setPendingCount(n), [])
 
   const fresh = matches.filter((m) => !m.last)
   const convos = matches
@@ -45,12 +54,32 @@ export default function Chats() {
       <PageHeader title="Chats" />
       {matches.length > 0 && <PushNudge />}
 
-      {matches.length === 0 ? (
+      <div role="tablist" aria-label="Chats or pending" className="mt-4 grid grid-cols-2 gap-1 rounded-2xl bg-cream/[0.04] p-1 shadow-[inset_0_0_0_1px_rgba(255,236,220,.08)]">
+        {(['chats', 'pending'] as const).map((t) => (
+          <button
+            key={t}
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => setParams(t === 'pending' ? { tab: 'pending' } : {}, { replace: true })}
+            className={`relative h-9 rounded-xl text-[13.5px] font-medium transition-colors ${tab === t ? 'text-cocoa' : 'text-dusk-300'}`}
+          >
+            {tab === t && <motion.span layoutId="chats-tab" className="absolute inset-0 rounded-xl bg-ember-grad" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}
+            <span className="relative inline-flex items-center gap-1.5">
+              {t === 'chats' ? 'Chats' : 'Pending'}
+              {t === 'pending' && !!pendingCount && <span className={`min-w-[18px] rounded-full px-1.5 text-[11px] font-semibold leading-[18px] ${tab === t ? 'bg-cocoa/15' : 'bg-cream/10 text-dusk-200'}`}>{pendingCount}</span>}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {tab === 'pending' ? (
+        <PendingYeses onCount={onPendingCount} />
+      ) : matches.length === 0 ? (
         <Empty
           emoji="💬"
           title="No connections yet"
-          body="When you and someone both connect, you’ll be able to chat, call, and find each other here."
-          action={<Link to="/app" className="btn-primary">Start discovering</Link>}
+          body={pendingCount ? `You’ve said yes to ${pendingCount} ${pendingCount === 1 ? 'person' : 'people'}. When one of them says yes to you too, you can chat here.` : 'When you and someone both say yes, you’ll be able to chat, call, and find each other here.'}
+          action={pendingCount ? <button className="btn-primary" onClick={() => setParams({ tab: 'pending' }, { replace: true })}>See pending</button> : <Link to="/app" className="btn-primary">Start discovering</Link>}
         />
       ) : (
         <>

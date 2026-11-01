@@ -64,7 +64,7 @@ export function HowMatchingSheet({ open, onClose, name, crush }: { open: boolean
       </div>
       <ol className="mt-5 space-y-2.5">
         <Step n={1} done title="You swipe right" body="Your yes is saved quietly. Swipe up instead for a secret crush." />
-        <Step n={2} title={name ? `${name} swipes right on you` : 'They swipe right on you'} body="Whenever they come across you in Discover — today or next week." />
+        <Step n={2} title={name ? `${name} swipes right on you` : 'They swipe right on you'} body="Whenever they come across you in Discover. Until then they wait in Chats → Pending." />
         <Step n={3} title="It’s a match" body="You both get the “It’s mutual” screen and a notification, and you can start chatting." icon={<BellRinging size={15} weight="fill" />} />
       </ol>
       <button className="btn-primary mt-6 h-12 w-full text-[15px]" onClick={onClose}>Got it, keep swiping</button>
