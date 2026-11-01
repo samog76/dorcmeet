@@ -13,16 +13,28 @@ window.addEventListener('beforeinstallprompt', (e) => {
   deferred = e as BeforeInstallPromptEvent
   notify()
 })
+let installed = false
 window.addEventListener('appinstalled', () => {
   deferred = null
+  installed = true
   notify()
 })
+/** True after this tab installed the app (Chrome stays in the browser tab afterwards). */
+export const justInstalled = () => installed
 
 export const ua = navigator.userAgent
 export const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 export const isAndroid = /Android/i.test(ua)
 /** Instagram, Facebook, Snapchat, TikTok etc. open links in their own browser, which can't install apps. */
 export const inAppBrowser = /Instagram|FBAN|FBAV|Snapchat|TikTok|Line\/|Twitter|LinkedInApp/i.test(ua)
+
+/** Phones only: iPhone, or Android with "Mobile" in its user agent (Android tablets leave it out). iPads and computers keep the browser. */
+export const isPhone = /iPhone|iPod/i.test(ua) || (/Android/i.test(ua) && /Mobile/i.test(ua))
+
+/** On a phone, dorcmeet only runs as the installed Home Screen app. */
+export function mustInstall() {
+  return isPhone && !isStandalone()
+}
 
 export function isStandalone() {
   return window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true

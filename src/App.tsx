@@ -11,6 +11,8 @@ import { AppShell } from './components/AppShell'
 import { CallOverlay } from './components/CallOverlay'
 import { Decoy } from './components/Decoy'
 import { FullScreenSpinner } from './components/Spinner'
+import { InstallGate } from './components/InstallGate'
+import { mustInstall } from './lib/install'
 import Landing from './pages/Landing'
 import Auth from './pages/Auth'
 
@@ -42,6 +44,11 @@ function PublicOnly({ children }: { children: React.ReactNode }) {
   const from = (location.state as { from?: string } | null)?.from
   if (session) return <Navigate to={from?.startsWith('/app') || from?.startsWith('/admin') ? from : '/app'} replace />
   return <>{children}</>
+}
+
+/** Phones get the Home Screen app only; computers and tablets carry on in the browser. */
+function PhoneGate({ children }: { children: React.ReactNode }) {
+  return mustInstall() ? <InstallGate /> : <>{children}</>
 }
 
 function RequireAuth() {
@@ -112,8 +119,8 @@ export default function App() {
               <Suspense fallback={<FullScreenSpinner />}>
                 <Routes>
                   <Route path="/" element={<PublicOnly><Landing /></PublicOnly>} />
-                  <Route path="/auth" element={<PublicOnly><Auth /></PublicOnly>} />
-                  <Route element={<RequireAuth />}>
+                  <Route path="/auth" element={<PhoneGate><PublicOnly><Auth /></PublicOnly></PhoneGate>} />
+                  <Route element={<PhoneGate><RequireAuth /></PhoneGate>}>
                     <Route path="/onboarding" element={<Onboarding />} />
                     <Route path="/admin" element={<AdminShell />}>
                       <Route index element={<AdminOverview />} />
