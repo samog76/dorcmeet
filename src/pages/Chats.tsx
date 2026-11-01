@@ -21,6 +21,7 @@ function preview(m: MatchWithPeer, me: string | undefined, discreet: boolean) {
   if (m.last.kind === 'call') return `${mine}${m.last.body}`
   if (m.last.kind === 'meetup') return `${mine}Meetup plan`
   if (m.last.kind === 'sticker') return `${mine}Sent a sticker`
+  if (m.last.kind === 'screenshot') return mine ? 'You took a screenshot' : 'Took a screenshot'
   return mine + m.last.body
 }
 

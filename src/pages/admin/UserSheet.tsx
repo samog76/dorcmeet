@@ -2,7 +2,7 @@ import { ArrowCounterClockwise, ArrowsClockwise, CrownSimple, Prohibit, SealChec
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import type { Profile } from '../../lib/types'
-import { PLAN_LABEL, RENEW_LABEL, adminApi, type PlanChoice } from '../../lib/admin'
+import { PLAN_LABEL, RENEW_LABEL, adminApi, type PlanChoice, type UserIp } from '../../lib/admin'
 import { isPlus, naira } from '../../lib/plus'
 import { ago } from '../../lib/util'
 import { useToast } from '../../context/ToastContext'
@@ -71,6 +71,8 @@ export function UserSheet({ userId, email, onClose, onChanged }: { userId: strin
 
           <GenderPanel profile={p} onChanged={(gender) => { setP({ ...p, gender }); onChanged() }} />
 
+          {p.id !== session?.user.id && <NetworkPanel profile={p} />}
+
           {p.id !== session?.user.id && (
             <div className="rounded-3xl border border-line bg-cream/[0.03] p-4">
               <p className="font-semibold">Moderation</p>
@@ -94,6 +96,82 @@ export function UserSheet({ userId, email, onClose, onChanged }: { userId: strin
         </div>
       )}
     </Sheet>
+  )
+}
+
+/** The networks this student signed in from; blocking one stops new sign-ups from it for a while. */
+function NetworkPanel({ profile }: { profile: Profile }) {
+  const toast = useToast()
+  const [rows, setRows] = useState<UserIp[] | null>(null)
+  const [days, setDays] = useState(7)
+  const [busy, setBusy] = useState('')
+
+  useEffect(() => {
+    adminApi.userIps(profile.id).then(setRows).catch(() => setRows([]))
+  }, [profile.id])
+
+  const block = async (r: UserIp) => {
+    const shared = r.other_emails > 0
+    const warn = shared ? `\n\n${r.other_emails} other ${r.other_emails === 1 ? 'email has' : 'emails have'} signed in from this network. It may be shared Wi-Fi: blocking it stops all of them signing up or back in for ${days} days.` : ''
+    if (!confirm(`Block ${r.ip} for ${days} days? Nobody can request a sign-in code from it until then.${warn}`)) return
+    setBusy(r.ip)
+    try {
+      const until = await adminApi.blockIp(r.ip, days, profile.id)
+      setRows((rs) => rs?.map((x) => (x.ip === r.ip ? { ...x, blocked_until: until } : x)) ?? null)
+      toast('Network blocked', 'success')
+    } catch (e) {
+      toast((e as Error).message, 'error')
+    }
+    setBusy('')
+  }
+
+  const unblock = async (r: UserIp) => {
+    setBusy(r.ip)
+    try {
+      await adminApi.unblockIp(r.ip, profile.id)
+      setRows((rs) => rs?.map((x) => (x.ip === r.ip ? { ...x, blocked_until: null } : x)) ?? null)
+      toast('Network unblocked', 'success')
+    } catch (e) {
+      toast((e as Error).message, 'error')
+    }
+    setBusy('')
+  }
+
+  return (
+    <div className="rounded-3xl border border-line bg-cream/[0.03] p-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-semibold">Networks</p>
+        <select className="input h-9 w-auto py-0 text-sm" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Block for">
+          {[1, 7, 30, 90].map((d) => <option key={d} value={d} className="bg-night">Block for {d} {d === 1 ? 'day' : 'days'}</option>)}
+        </select>
+      </div>
+      <p className="mt-1 text-sm text-mist">Where they requested sign-in codes (last 60 days). A blocked network can’t request new codes, so nobody can sign up or back in from it until the block ends. To stop this account, suspend it.</p>
+      {!rows ? (
+        <Spinner />
+      ) : rows.length === 0 ? (
+        <p className="mt-3 text-sm text-dusk-500">No sign-ins recorded.</p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {rows.map((r) => (
+            <li key={r.ip} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-cream/[0.03] px-3 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="font-mono text-sm">{r.ip}</p>
+                <p className="text-xs text-mist">
+                  {r.uses}× · last {ago(r.last_used)}
+                  {r.other_emails > 0 && <span className="text-gold"> · {r.other_emails} other {r.other_emails === 1 ? 'email' : 'emails'}, may be shared Wi-Fi</span>}
+                </p>
+                {r.blocked_until && <p className="text-xs text-ember">Blocked until {new Date(r.blocked_until).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</p>}
+              </div>
+              {r.blocked_until ? (
+                <button className="btn-ghost h-9 px-3 text-xs" disabled={busy === r.ip} onClick={() => unblock(r)}>Unblock</button>
+              ) : (
+                <button className="btn h-9 border border-ember/40 bg-ember/15 px-3 text-xs text-ember hover:bg-ember/25" disabled={busy === r.ip} onClick={() => block(r)}>Block</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 

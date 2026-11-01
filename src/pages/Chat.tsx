@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion'
-import { ArrowBendUpLeft, ArrowLeft, CalendarPlus, Crosshair, DotsThreeVertical, Flag, MapPin, PaperPlaneRight, Phone, PhoneIncoming, PhoneOutgoing, Sparkle, Sticker, User, UserMinus, VideoCamera, X } from '@phosphor-icons/react'
+import { ArrowBendUpLeft, ArrowLeft, CalendarPlus, Camera, Crosshair, DotsThreeVertical, Flag, MapPin, PaperPlaneRight, Phone, PhoneIncoming, PhoneOutgoing, Sparkle, Sticker, User, UserMinus, VideoCamera, X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useVtNavigate } from '../hooks/useVtNavigate'
@@ -170,6 +170,26 @@ export default function Chat() {
     }
   }
 
+  // Screenshots: phones never tell a website, but on a computer the screenshot keys reach the page,
+  // so the other person sees "took a screenshot" in the chat (at most once every 20 seconds)
+  const lastShot = useRef(0)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase()
+      // Print Screen; Cmd+Shift+3/4/5 on a Mac; Win+Shift+S (the Snipping Tool) on Windows
+      const shot = e.key === 'PrintScreen' || (e.metaKey && e.shiftKey && (['3', '4', '5', '#', '$', '%'].includes(k) || (k === 's' && /Windows/.test(navigator.userAgent))))
+      if (!shot || Date.now() - lastShot.current < 20_000) return
+      lastShot.current = Date.now()
+      send('Took a screenshot', 'screenshot')
+    }
+    window.addEventListener('keyup', onKey)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keyup', onKey)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [send])
+
   const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages])
 
   const startReply = (m: Message) => {
@@ -203,10 +223,10 @@ export default function Chat() {
     navigate('/app/chats', { replace: true })
   }
 
-  const block = async (reason: string) => {
+  const block = async (reason: string, details: string) => {
     if (!peer) return
     // the server blocks, files the report and ends the match in one step
-    const { error } = await supabase.rpc('block_user', { target: peer.id, reason })
+    const { error } = await supabase.rpc('block_user', { target: peer.id, reason, details })
     if (error) return toast('Couldn’t block — check your connection and try again.', 'error')
     toast('Blocked and reported. Thank you for keeping dorcmeet safe.', 'success')
     await refresh()
@@ -225,7 +245,7 @@ export default function Chat() {
 
   const name = discreet ? peer.alias || displayName(peer) : displayName(peer)
   const status = peerTyping ? 'typing…' : peerHere ? 'in this chat' : isOnline(peer) ? 'online' : `seen ${ago(peer.last_seen)}`
-  const lastMineRead = [...messages].reverse().find((m) => m.sender_id === me)
+  const lastMineRead = [...messages].reverse().find((m) => m.sender_id === me && m.kind !== 'screenshot')
 
   return (
     <div className="flex h-dvh flex-col lg:h-dvh">
@@ -281,6 +301,17 @@ export default function Chat() {
               const prev = messages[i - 1]
               const newDay = !prev || new Date(prev.created_at).toDateString() !== new Date(m.created_at).toDateString()
               const grouped = prev && prev.sender_id === m.sender_id && !newDay && +new Date(m.created_at) - +new Date(prev.created_at) < 120000
+              if (m.kind === 'screenshot') {
+                return (
+                  <div key={m.id}>
+                    {newDay && <p className="mb-1 mt-2.5 text-center text-[10px] uppercase tracking-[0.12em] text-dusk-600">{dayLabel(m.created_at)}</p>}
+                    <p className="my-2.5 flex items-center justify-center gap-1.5 text-[12px] text-dusk-400">
+                      <Camera size={14} weight="fill" className="text-ember-300" />
+                      {mine ? 'You' : name} took a screenshot · {clockTime(m.created_at)}
+                    </p>
+                  </div>
+                )
+              }
               return (
                 <div key={m.id}>
                   {newDay && <p className="mb-1 mt-2.5 text-center text-[10px] uppercase tracking-[0.12em] text-dusk-600">{dayLabel(m.created_at)}</p>}
@@ -381,16 +412,7 @@ export default function Chat() {
         </div>
       </Sheet>
 
-      <Sheet open={sheet === 'report'} onClose={() => setSheet(null)} title="Block & report">
-        <p className="mb-4 text-sm text-dusk-400">{name} won’t be able to see you or message you again. They won’t be told who reported them.</p>
-        <div className="space-y-2">
-          {REPORT_REASONS.map((r) => (
-            <button key={r} onClick={() => block(r)} className="w-full rounded-[14px] bg-cream/[0.03] px-3.5 py-3 text-left font-medium shadow-[inset_0_0_0_1px_#433632] transition-shadow hover:shadow-[inset_0_0_0_1px_#FF6B5B]">
-              {r}
-            </button>
-          ))}
-        </div>
-      </Sheet>
+      <ReportSheet open={sheet === 'report'} name={name} onClose={() => setSheet(null)} onSubmit={block} />
 
       <Sheet open={sheet === 'profile'} onClose={() => setSheet(null)} wide>
         {peer.photos.length > 0 && (
@@ -531,6 +553,51 @@ function Bubble({ m, mine, matchId, quote, onQuote }: { m: Message; mine: boolea
       {m.body}
       <span className={`ml-2 inline-block text-[10px] ${mine ? 'text-cocoa/60' : 'text-dusk-500'}`}>{clockTime(m.created_at)}</span>
     </div>
+  )
+}
+
+/** Pick a reason, say what happened, then block and report in one step. */
+function ReportSheet({ open, name, onClose, onSubmit }: { open: boolean; name: string; onClose: () => void; onSubmit: (reason: string, details: string) => Promise<void> }) {
+  const [reason, setReason] = useState('')
+  const [details, setDetails] = useState('')
+  const [busy, setBusy] = useState(false)
+  const needsDetails = reason === 'Something else'
+  const ready = !!reason && (!needsDetails || details.trim().length >= 5)
+  return (
+    <Sheet open={open} onClose={onClose} title="Block & report">
+      <p className="mb-4 text-sm text-dusk-400">{name} won’t be able to see you or message you again. They won’t be told who reported them.</p>
+      <p className="label">What happened?</p>
+      <div className="space-y-2">
+        {REPORT_REASONS.map((r) => (
+          <button key={r} type="button" onClick={() => setReason(r)} className={`w-full rounded-[14px] px-3.5 py-3 text-left font-medium transition-shadow ${reason === r ? 'bg-[color-mix(in_srgb,#FF6B5B_10%,#2C1F21)] text-ember shadow-[inset_0_0_0_1px_#FF6B5B]' : 'bg-cream/[0.03] shadow-[inset_0_0_0_1px_#433632] hover:shadow-[inset_0_0_0_1px_#A8402F]'}`}>
+            {r}
+          </button>
+        ))}
+      </div>
+      <label className="label mt-5" htmlFor="report-details">Tell us more {needsDetails ? '' : '(optional)'}</label>
+      <textarea
+        id="report-details"
+        className="input min-h-[96px] py-3"
+        value={details}
+        onChange={(e) => setDetails(e.target.value)}
+        maxLength={1000}
+        placeholder="What did they say or do? Anything that helps the dorcmeet team look into it."
+      />
+      <p className="mt-1 text-right text-[11px] text-dusk-500">{details.length}/1000</p>
+      <button
+        type="button"
+        className="btn mt-3 h-12 w-full border border-ember/40 bg-ember/15 text-[15px] text-ember hover:bg-ember/25"
+        disabled={!ready || busy}
+        onClick={async () => {
+          setBusy(true)
+          await onSubmit(reason, details.trim())
+          setBusy(false)
+        }}
+      >
+        {busy ? 'Reporting…' : `Block & report ${name}`}
+      </button>
+      {needsDetails && details.trim().length < 5 && <p className="mt-2 text-center text-xs text-dusk-500">Please describe what happened.</p>}
+    </Sheet>
   )
 }
 

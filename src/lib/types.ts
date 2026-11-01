@@ -41,7 +41,7 @@ export interface Match {
   last_message_at: string
 }
 
-export type MessageKind = 'text' | 'meetup' | 'call' | 'icebreaker' | 'sticker'
+export type MessageKind = 'text' | 'meetup' | 'call' | 'icebreaker' | 'sticker' | 'screenshot'
 
 export interface Message {
   id: string

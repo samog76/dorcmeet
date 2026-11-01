@@ -118,12 +118,19 @@ export const adminApi = {
   /** corrects a student's gender (they can't change it themselves after onboarding) */
   setGender: async (target: string, gender: 'male' | 'female', note = '') =>
     unwrap(await supabase.rpc('admin_set_gender', { target, p_gender: gender, note })),
+  /** networks a student requested sign-in codes from, and how many other emails used each */
+  userIps: async (target: string) => unwrap<UserIp[]>(await supabase.rpc('admin_user_ips', { target })),
+  blockIp: async (ip: string, days: number, target: string, note = '') =>
+    unwrap<string>(await supabase.rpc('admin_block_ip', { p_ip: ip, p_days: days, target, note })),
+  unblockIp: async (ip: string, target: string) => unwrap(await supabase.rpc('admin_unblock_ip', { p_ip: ip, target })),
   /** turns off a student's Paystack auto-renew (Plus they've paid for stays) */
   cancelRenew: async (target: string) => {
     const { error } = await supabase.functions.invoke('billing', { body: { action: 'admin_cancel', target } })
     if (error) throw new Error('Couldn’t turn off their auto-renew. Try again.')
   },
 }
+
+export interface UserIp { ip: string; last_used: string; uses: number; other_emails: number; blocked_until: string | null }
 
 export const ACTION_LABELS: Record<string, string> = {
   suspend: 'Suspended',
@@ -136,4 +143,6 @@ export const ACTION_LABELS: Record<string, string> = {
   plus_removed: 'Ended Plus for',
   renew_cancelled: 'Turned off auto-renew for',
   gender_set: 'Changed the gender of',
+  ip_blocked: 'Blocked a network used by',
+  ip_unblocked: 'Unblocked a network used by',
 }

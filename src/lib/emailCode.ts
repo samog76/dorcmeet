@@ -16,6 +16,7 @@ async function call(body: Record<string, string>): Promise<{ data?: Record<strin
 const MESSAGES: Record<string, string> = {
   not_babcock: 'Use your Babcock student email — it ends in @student.babcock.edu.ng.',
   too_many: 'Too many codes requested. Try again in an hour.',
+  blocked: 'Sign-ups from this network are blocked for misuse. If you’re a Babcock student, try mobile data or contact dorcmeet.',
   send_failed: 'We couldn’t send the email just now. Try again in a minute.',
   expired: 'That code has expired. Send a new one.',
   locked: 'Too many wrong tries. Send a new code.',

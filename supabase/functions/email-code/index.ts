@@ -118,6 +118,7 @@ async function handleSend(email: string, ip: string) {
   if (error) return json(500, { error: 'store_failed' })
   if (typeof claim === 'string' && claim.startsWith('wait:')) return json(429, { error: 'wait', retry_in: Number(claim.slice(5)) || 55 })
   if (claim === 'busy') return json(503, { error: 'send_failed' })
+  if (claim === 'blocked') return json(403, { error: 'blocked' })
   if (claim !== 'ok') return json(429, { error: 'too_many' })
   try {
     await sendMail(email, code)
