@@ -65,6 +65,7 @@ html[data-vt="tab"]::view-transition-new(screen)  { animation: vtRise .50s cubic
 /* ── 2026 motion library (keyframes used from inline styles; Tailwind only emits ones tied to animate-*) ── */
 @keyframes rise{from{opacity:0;transform:translateY(18px);filter:blur(4px)}}
 @keyframes riseMask{from{transform:translateY(105%)}}
+@keyframes pulseRing{50%{box-shadow:0 0 0 3px rgba(255,107,91,.65),0 0 30px -4px rgba(255,107,91,.6)}}
 @keyframes fadeIn{from{opacity:0}}
 @keyframes pop{0%{opacity:0;transform:translateY(14px) scale(.9)}60%{transform:translateY(-2px) scale(1.02)}100%{opacity:1;transform:none}}
 @keyframes sheetUp{from{transform:translateY(100%)}}

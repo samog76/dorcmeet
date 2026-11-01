@@ -52,7 +52,7 @@ export default function Chats() {
   return (
     <div className="page max-w-[640px]">
       <PageHeader title="Chats" />
-      {matches.length > 0 && <PushNudge />}
+      <PushNudge />
 
       <div role="tablist" aria-label="Chats or pending" className="mt-4 grid grid-cols-2 gap-1 rounded-2xl bg-cream/[0.04] p-1 shadow-[inset_0_0_0_1px_rgba(255,236,220,.08)]">
         {(['chats', 'pending'] as const).map((t) => (

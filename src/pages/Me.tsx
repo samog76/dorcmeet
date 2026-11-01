@@ -4,7 +4,7 @@ import { InstallSheet } from '../components/InstallSheet'
 import { NotificationsCard } from '../components/NotificationsCard'
 import { useInstallState } from '../hooks/useInstallState'
 import { isPlus } from '../lib/plus'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
@@ -29,7 +29,10 @@ export default function Me() {
   const { profile, session, updateProfile, signOut, isAdmin } = useAuth()
   const { discreet, setDiscreet } = useDiscreet()
   const toast = useToast()
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Preview')
+  const location = useLocation()
+  // /app/notifications lands here on Settings with the notifications switch in view
+  const focus = (location.state as { focus?: string } | null)?.focus
+  const [tab, setTab] = useState<(typeof TABS)[number]>(focus === 'notifications' ? 'Settings' : 'Preview')
   const [d, setD] = useState<Draft | null>(null)
   const [busy, setBusy] = useState(false)
   const [installOpen, setInstallOpen] = useState(false)
@@ -38,6 +41,12 @@ export default function Me() {
   useEffect(() => {
     if (profile && !d) setD({ ...profile })
   }, [profile, d])
+
+  useEffect(() => {
+    if (focus !== 'notifications' || !d) return
+    const t = setTimeout(() => document.getElementById('notifications')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 450)
+    return () => clearTimeout(t)
+  }, [focus, d])
 
   if (!profile || !d) return null
   const pct = completeness(profile)
@@ -179,7 +188,7 @@ export default function Me() {
                 )}
                 <SettingRow title="Sabbath mode" body="Pause Discover from Friday sunset to Saturday sunset." checked={profile.sabbath_mode} onChange={(v) => toggle({ sabbath_mode: v })} />
               </div>
-              <NotificationsCard />
+              <div id="notifications" className={`scroll-mt-24 rounded-card ${focus === 'notifications' ? 'animate-[pulseRing_1.6s_.6s_2]' : ''}`}><NotificationsCard /></div>
               <button onClick={() => setInstallOpen(true)} className={`${row} hover:bg-cream/[0.04]`}>
                 <DeviceMobile size={22} className="shrink-0 text-ember" />
                 <span className="flex-1">

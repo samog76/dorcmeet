@@ -6,7 +6,7 @@ import { useToast } from '../context/ToastContext'
 import { Switch } from './Switch'
 import { InstallSheet } from './InstallSheet'
 
-/** Message notification settings (Me → Settings). */
+/** Notification settings (Me → Settings): yeses, matches, messages and calls. */
 export function NotificationsCard() {
   const toast = useToast()
   const [state, setState] = useState<PushState | null>(null)
@@ -24,7 +24,7 @@ export function NotificationsCard() {
       if (on) {
         const s = await enablePush()
         setState(s)
-        if (s === 'on') toast('Notifications on — we’ll ping you when someone messages', 'success')
+        if (s === 'on') toast('Notifications on — we’ll tell you about yeses, matches and messages', 'success')
         if (s === 'denied') toast('Notifications are blocked for dorcmeet in your browser settings', 'error')
       } else {
         await disablePush()
@@ -55,16 +55,16 @@ export function NotificationsCard() {
           {state === 'on' ? <Bell size={20} /> : <BellSlash size={20} />}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-medium">Message notifications</p>
+          <p className="font-medium">Notifications</p>
           <p className="mt-0.5 text-[13px] text-dusk-500">
             {state === 'on' && 'On for this device.'}
-            {state === 'off' && 'Get notified about new matches, messages and calls.'}
+            {state === 'off' && 'Know when someone says yes to you, when it’s a match, and about messages and calls.'}
             {state === 'denied' && 'Blocked — allow notifications for dorcmeet in your browser or phone settings.'}
             {state === 'unsupported' && 'This browser can’t show notifications.'}
             {state === 'needs-install' && 'On iPhone, add dorcmeet to your Home Screen first.'}
           </p>
         </div>
-        {(state === 'on' || state === 'off') && <Switch checked={state === 'on'} onChange={(v) => !busy && toggle(v)} label="Message notifications" />}
+        {(state === 'on' || state === 'off') && <Switch checked={state === 'on'} onChange={(v) => !busy && toggle(v)} label="Notifications" />}
       </div>
 
       {state === 'needs-install' && (
@@ -77,7 +77,7 @@ export function NotificationsCard() {
         <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="mt-4 flex items-center gap-4 border-t border-line pt-4">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium">Show name & message</p>
-            <p className="mt-0.5 text-xs text-mist">Off: notifications just say “You have a new message”, so nothing shows on your lock screen.</p>
+            <p className="mt-0.5 text-xs text-mist">Off: notifications never show names or messages, so nothing private shows on your lock screen.</p>
           </div>
           <Switch
             checked={previews}

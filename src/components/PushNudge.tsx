@@ -41,7 +41,7 @@ export function PushNudge() {
             <div className="flex items-center gap-3 rounded-3xl border border-ember/30 bg-ember/10 p-3 pl-4">
               <Bell size={18} className="shrink-0 text-ember" />
               <p className="min-w-0 flex-1 text-sm">
-                {state === 'needs-install' ? 'Add dorcmeet to your Home Screen to get message notifications.' : 'Don’t miss a message — turn on notifications.'}
+                {state === 'needs-install' ? 'Add dorcmeet to your Home Screen to get notifications.' : 'Don’t miss a yes or a match — turn on notifications.'}
               </p>
               <button
                 className="btn-primary shrink-0 px-3.5 py-2 text-sm"
