@@ -118,6 +118,20 @@ export const adminApi = {
   /** corrects a student's gender (they can't change it themselves after onboarding) */
   setGender: async (target: string, gender: 'male' | 'female', note = '') =>
     unwrap(await supabase.rpc('admin_set_gender', { target, p_gender: gender, note })),
+  /** sends a student a warning they must acknowledge (closes the report it came from, if any) */
+  warn: async (target: string, message: string, reason = '', report: string | null = null) =>
+    unwrap<string>(await supabase.rpc('admin_warn', { target, p_message: message, p_reason: reason, p_report: report })),
+  /** warnings already sent, per student */
+  warnings: async (ids: string[]) => {
+    if (!ids.length) return new Map<string, { count: number; last: string }>()
+    const { data } = await supabase.from('warnings').select('user_id, created_at').in('user_id', ids).order('created_at', { ascending: false })
+    const out = new Map<string, { count: number; last: string }>()
+    for (const w of (data ?? []) as { user_id: string; created_at: string }[]) {
+      const cur = out.get(w.user_id)
+      out.set(w.user_id, { count: (cur?.count ?? 0) + 1, last: cur?.last ?? w.created_at })
+    }
+    return out
+  },
   /** networks a student requested sign-in codes from, and how many other emails used each */
   userIps: async (target: string) => unwrap<UserIp[]>(await supabase.rpc('admin_user_ips', { target })),
   blockIp: async (ip: string, days: number, target: string, note = '') =>
@@ -143,6 +157,7 @@ export const ACTION_LABELS: Record<string, string> = {
   plus_removed: 'Ended Plus for',
   renew_cancelled: 'Turned off auto-renew for',
   gender_set: 'Changed the gender of',
+  warned: 'Warned',
   ip_blocked: 'Blocked a network used by',
   ip_unblocked: 'Unblocked a network used by',
 }

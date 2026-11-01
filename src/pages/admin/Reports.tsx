@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, Prohibit, X } from '@phosphor-icons/react'
+import { Prohibit, WarningCircle, X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
 import { adminApi, type AdminReport } from '../../lib/admin'
 import { ago, hueFor } from '../../lib/util'
@@ -7,6 +7,7 @@ import { useToast } from '../../context/ToastContext'
 import { Empty } from '../../components/Empty'
 import { Spinner } from '../../components/Spinner'
 import { UserSheet } from './UserSheet'
+import { WarnSheet } from './WarnSheet'
 
 const TABS = [
   { id: 'open', label: 'Open' },
@@ -32,9 +33,14 @@ export default function Reports() {
   const [rows, setRows] = useState<AdminReport[] | null>(null)
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [viewing, setViewing] = useState<{ id: string; email: string } | null>(null)
+  const [warning, setWarning] = useState<AdminReport | null>(null)
+  const [warned, setWarned] = useState<Map<string, { count: number; last: string }>>(new Map())
 
   const load = useCallback(() => {
-    adminApi.reports(status).then(setRows).catch((e) => toast(e.message, 'error'))
+    adminApi.reports(status).then((rs) => {
+      setRows(rs)
+      adminApi.warnings([...new Set(rs.map((r) => r.reported_id))]).then(setWarned).catch(() => {})
+    }).catch((e) => toast(e.message, 'error'))
   }, [status, toast])
   useEffect(() => {
     setRows(null)
@@ -84,6 +90,7 @@ export default function Reports() {
                     <span className="chip border-ember/30 bg-ember/10 text-ember">{r.reason}</span>
                     {r.reports_against > 1 && <span className="chip border-gold/30 bg-gold/10 text-gold">{r.reports_against} reports on this person</span>}
                     {r.reported_suspended && <span className="chip"><Prohibit size={13} /> Already suspended</span>}
+                    {!!warned.get(r.reported_id) && <span className="chip border-gold/30 bg-gold/10 text-gold"><WarningCircle size={13} /> Warned {warned.get(r.reported_id)!.count}×, last {ago(warned.get(r.reported_id)!.last)}</span>}
                   </div>
                   <span className="text-xs text-mist">{ago(r.created_at)} · {r.status}</span>
                 </div>
@@ -110,7 +117,7 @@ export default function Reports() {
                     <input className="input" placeholder="Note (optional, saved to audit log)" value={notes[r.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} maxLength={200} />
                     <div className="mt-3 grid gap-2 sm:grid-cols-3">
                       <button className="btn-ghost" onClick={() => act(r, 'dismissed')}><X size={16} /> Dismiss</button>
-                      <button className="btn-ghost" onClick={() => act(r, 'actioned')}><Check size={16} /> Warned / resolved</button>
+                      <button className="btn border border-gold/40 bg-gold/15 text-gold hover:bg-gold/25" disabled={r.reported_suspended} onClick={() => setWarning(r)}><WarningCircle size={16} /> Warn user</button>
                       <button className="btn border border-ember/40 bg-ember/15 text-ember hover:bg-ember/25" disabled={r.reported_suspended} onClick={() => act(r, 'actioned', true)}>
                         <Prohibit size={16} /> Suspend user
                       </button>
@@ -124,6 +131,25 @@ export default function Reports() {
           </AnimatePresence>
         </div>
       )}
+
+      <WarnSheet
+        open={!!warning}
+        name={warning?.reported_name || 'this student'}
+        reason={warning?.reason}
+        previous={warning ? warned.get(warning.reported_id)?.count ?? 0 : 0}
+        onClose={() => setWarning(null)}
+        onSend={async (message) => {
+          if (!warning) return
+          try {
+            await adminApi.warn(warning.reported_id, message, warning.reason, warning.id)
+            toast('Warning sent. They’ll see it next time they open dorcmeet.', 'success')
+            setWarning(null)
+            load()
+          } catch (e) {
+            toast((e as Error).message, 'error')
+          }
+        }}
+      />
 
       <UserSheet userId={viewing?.id ?? null} email={viewing?.email} onClose={() => setViewing(null)} onChanged={load} />
     </div>

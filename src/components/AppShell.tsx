@@ -17,6 +17,8 @@ import { useShareSpot } from '../hooks/useShareSpot'
 import { AnnouncementsSheet } from './Announcements'
 import { useAnnouncements } from '../hooks/useAnnouncements'
 import { useAppUpdate } from '../hooks/useAppUpdate'
+import { useWarnings } from '../hooks/useWarnings'
+import { WarningNotice } from './WarningNotice'
 
 const NAV: { to: string; label: string; icon: Icon; end?: boolean; desktopOnly?: boolean }[] = [
   { to: '/app', label: 'Discover', icon: Compass, end: true },
@@ -37,6 +39,7 @@ export function AppShell() {
   const { unreadTotal, crushCount } = useInbox()
   const news = useAnnouncements(session?.user.id)
   const update = useAppUpdate()
+  const warnings = useWarnings(session?.user.id)
   const { hide, hidden } = useDiscreet()
   const location = useLocation()
   const navigate = useNavigate()
@@ -92,6 +95,7 @@ export function AppShell() {
   // a new announcement pops up once, a moment after the app opens (never over a chat or call, Quick
   // Hide, or the one-time campus question); a tapped announcement notification (?news=1) opens it now
   const { show: showNews, unread: newsUnread } = news
+  const warningPending = !!warnings.current
   const autoShown = useRef(false)
   useEffect(() => {
     const params = new URLSearchParams(location.search)
@@ -102,13 +106,13 @@ export function AppShell() {
       showNews()
       return
     }
-    if (autoShown.current || hidden || immersive || !profile?.campus || newsUnread === 0) return
+    if (autoShown.current || hidden || immersive || !profile?.campus || newsUnread === 0 || warningPending) return
     const t = setTimeout(() => {
       autoShown.current = true
       showNews()
     }, 1200)
     return () => clearTimeout(t)
-  }, [location.search, location.pathname, navigate, hidden, immersive, profile?.campus, newsUnread, showNews])
+  }, [location.search, location.pathname, navigate, hidden, immersive, profile?.campus, newsUnread, showNews, warningPending])
 
   const logoTap = () => {
     const now = Date.now()
@@ -241,6 +245,7 @@ export function AppShell() {
         )}
         {!immersive && <InstallBanner />}
         <CampusPrompt />
+        {!hidden && <WarningNotice warning={warnings.current} onAck={warnings.ack} />}
         <AnnouncementsSheet items={news.items} open={news.open} onClose={news.close} newSince={news.newSince} />
 
         {/* phone tab bar: floats 22px above the bottom, an indicator line springs between tabs */}

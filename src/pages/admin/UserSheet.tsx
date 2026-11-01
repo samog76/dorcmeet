@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, ArrowsClockwise, CrownSimple, Prohibit, SealCheck, ShieldCheck } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowsClockwise, CrownSimple, Prohibit, SealCheck, ShieldCheck, WarningCircle } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import type { Profile } from '../../lib/types'
@@ -10,6 +10,7 @@ import { useAuth } from '../../context/AuthContext'
 import { Sheet } from '../../components/Sheet'
 import { ProfileDetails } from '../../components/ProfileDetails'
 import { Spinner } from '../../components/Spinner'
+import { WarnSheet } from './WarnSheet'
 
 /** Full profile + moderation controls for one user. */
 export function UserSheet({ userId, email, onClose, onChanged }: { userId: string | null; email?: string; onClose: () => void; onChanged: () => void }) {
@@ -19,6 +20,8 @@ export function UserSheet({ userId, email, onClose, onChanged }: { userId: strin
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [warns, setWarns] = useState<{ count: number; last: string } | null>(null)
+  const [warnOpen, setWarnOpen] = useState(false)
 
   useEffect(() => {
     if (!userId) return
@@ -26,6 +29,8 @@ export function UserSheet({ userId, email, onClose, onChanged }: { userId: strin
     setNote('')
     supabase.from('profiles').select('*').eq('id', userId).single().then(({ data }) => setP(data as Profile))
     supabase.from('admins').select('user_id').eq('user_id', userId).maybeSingle().then(({ data }) => setIsAdmin(!!data))
+    setWarns(null)
+    adminApi.warnings([userId]).then((m) => setWarns(m.get(userId) ?? null)).catch(() => {})
   }, [userId])
 
   const setSuspended = async (value: boolean) => {
@@ -81,6 +86,12 @@ export function UserSheet({ userId, email, onClose, onChanged }: { userId: strin
                   ? 'This account is suspended: signed out, hidden from Discover, and unable to message or host.'
                   : 'Suspending signs them out immediately, blocks sign-in, and hides them from everyone.'}
               </p>
+              {warns && <p className="mt-2 flex items-center gap-1.5 text-sm text-gold"><WarningCircle size={15} weight="fill" /> Warned {warns.count} {warns.count === 1 ? 'time' : 'times'}, last {ago(warns.last)}</p>}
+              {!p.suspended && !isAdmin && (
+                <button className="btn mt-3 w-full border border-gold/40 bg-gold/15 text-gold hover:bg-gold/25" onClick={() => setWarnOpen(true)}>
+                  <WarningCircle size={16} /> Send a warning
+                </button>
+              )}
               <input className="input mt-3" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for the audit log (optional)" maxLength={200} />
               {p.suspended ? (
                 <button className="btn-ghost mt-3 w-full" disabled={busy} onClick={() => setSuspended(false)}>
@@ -94,6 +105,24 @@ export function UserSheet({ userId, email, onClose, onChanged }: { userId: strin
             </div>
           )}
         </div>
+      )}
+      {p && (
+        <WarnSheet
+          open={warnOpen}
+          name={p.first_name || 'this student'}
+          previous={warns?.count ?? 0}
+          onClose={() => setWarnOpen(false)}
+          onSend={async (message) => {
+            try {
+              await adminApi.warn(p.id, message)
+              toast('Warning sent. They’ll see it next time they open dorcmeet.', 'success')
+              setWarnOpen(false)
+              setWarns((w) => ({ count: (w?.count ?? 0) + 1, last: new Date().toISOString() }))
+            } catch (e) {
+              toast((e as Error).message, 'error')
+            }
+          }}
+        />
       )}
     </Sheet>
   )
