@@ -147,7 +147,7 @@ export default function Me() {
           {tab === 'Edit' && session && (
             <div className="flex flex-col gap-3 pb-24">
               <Section title="Photos"><PhotoGrid uid={session.user.id} photos={d.photos} onChange={(photos) => set({ photos })} /></Section>
-              <Section title="Basics"><BasicsFields d={d} set={set} /></Section>
+              <Section title="Basics"><BasicsFields d={d} set={set} lockGender={!!profile.gender} /></Section>
               <Section title="Campus"><CampusFields d={d} set={set} /></Section>
               <Section title="Here for"><IntentFields d={d} set={set} /></Section>
               <Section title="Interests"><InterestFields d={d} set={set} /></Section>

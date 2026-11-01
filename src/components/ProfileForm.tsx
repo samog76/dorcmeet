@@ -13,7 +13,8 @@ export type Draft = Pick<
 type SetDraft = (patch: Partial<Draft>) => void
 const YEARS = Array.from({ length: 16 }, (_, i) => new Date().getFullYear() - 16 - i)
 
-export function BasicsFields({ d, set }: { d: Draft; set: SetDraft }) {
+/** lockGender: after onboarding the gender is fixed (the database enforces it too) */
+export function BasicsFields({ d, set, lockGender = false }: { d: Draft; set: SetDraft; lockGender?: boolean }) {
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -33,11 +34,14 @@ export function BasicsFields({ d, set }: { d: Draft; set: SetDraft }) {
         <span className="label">I am a</span>
         <div className="grid grid-cols-2 gap-2.5">
           {(['male', 'female'] as Gender[]).map((g) => (
-            <button key={g} type="button" onClick={() => set({ gender: g, hall: null })} className={`h-[54px] rounded-[14px] bg-surface font-medium transition-[box-shadow,color] duration-[250ms] active:scale-[.98] ${d.gender === g ? 'text-ember shadow-[inset_0_0_0_1px_#FF6B5B]' : 'text-cream shadow-[inset_0_0_0_1px_rgba(255,236,220,.12)]'}`}>
+            <button key={g} type="button" disabled={lockGender} onClick={() => set({ gender: g, hall: null })} className={`h-[54px] rounded-[14px] bg-surface font-medium transition-[box-shadow,color] duration-[250ms] active:scale-[.98] disabled:active:scale-100 ${d.gender === g ? 'text-ember shadow-[inset_0_0_0_1px_#FF6B5B]' : `text-cream shadow-[inset_0_0_0_1px_rgba(255,236,220,.12)] ${lockGender ? 'opacity-40' : ''}`}`}>
               {g === 'male' ? 'Guy' : 'Lady'}
             </button>
           ))}
         </div>
+        <p className="mt-2 text-xs text-dusk-500">
+          {lockGender ? 'dorcmeet connects guys with ladies, so this can’t be changed.' : 'dorcmeet connects guys with ladies. You can’t change this later.'}
+        </p>
       </div>
       <div>
         <label className="label" htmlFor="by">Birth year</label>
@@ -156,19 +160,6 @@ export function IntentFields({ d, set }: { d: Draft; set: SetDraft }) {
           )
         })}
       </div>
-      {d.intents.includes('something_more') && (
-        <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
-          <span className="label">For “something more”, show me</span>
-          <div className="flex flex-wrap gap-2">
-            {([['male', 'Guys'], ['female', 'Ladies'], ['everyone', 'Everyone']] as const).map(([v, l]) => (
-              <button key={v} type="button" onClick={() => set({ interested_in: v })} className={`chip px-4 py-2 ${d.interested_in === v ? 'chip-on' : ''}`}>
-                {l}
-              </button>
-            ))}
-          </div>
-          <p className="mt-2 text-xs text-dusk-500">Only people who chose “Quietly curious” see this side of you.</p>
-        </motion.div>
-      )}
     </div>
   )
 }
