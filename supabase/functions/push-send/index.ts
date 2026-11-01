@@ -5,6 +5,9 @@
 // own devices (the "Send test notification" button); the hook secret plus { test_user_id } does the
 // same for one account from the database.
 //
+// Announcements: an admin sends { announce: <announcement id> } with their own access token to push a
+// published announcement to every student's devices, once (pushed_at is claimed atomically).
+//
 // Privacy: by default a notification only says "You have a new message". Devices that turned on
 // previews get the sender's name and text; devices installed with the disguised Planner icon get
 // "You have a new note" and open into the planner.
@@ -48,24 +51,73 @@ type Sub = { endpoint: string; p256dh: string; auth: string; disguise: boolean; 
 // only real browser push services (the database checks this too); never POST to arbitrary URLs
 const PUSH_HOST = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//
 
-/** Push one payload to each device; forgets devices the browser has thrown away. */
+/** Sends one payload to one device; forgets devices the browser has thrown away. */
+async function sendOne(s: Sub, payload: Record<string, unknown>, ttl: number, urgency: 'high' | 'normal' = 'high') {
+  try {
+    await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: ttl, urgency })
+    return true
+  } catch (e) {
+    const status = (e as { statusCode?: number }).statusCode
+    // the browser threw this subscription away (uninstalled, permission revoked): forget it
+    if (status === 404 || status === 410) await admin.from('push_subscriptions').delete().eq('endpoint', s.endpoint)
+    else console.error('push failed', status, (e as Error).message)
+    return false
+  }
+}
+
+/** Push one payload to each of one student's devices. */
 async function deliver(subs: Sub[], payloadFor: (s: Sub) => Record<string, unknown>, ttl: number) {
   let sent = 0
   await Promise.all(
     subs.filter((s) => PUSH_HOST.test(s.endpoint)).slice(0, 8).map(async (s) => {
-      try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payloadFor(s)), { TTL: ttl, urgency: 'high' })
+      if (await sendOne(s, payloadFor(s), ttl)) {
         sent++
         await admin.from('push_subscriptions').update({ last_sent_at: new Date().toISOString() }).eq('endpoint', s.endpoint)
-      } catch (e) {
-        const status = (e as { statusCode?: number }).statusCode
-        // the browser threw this subscription away (uninstalled, permission revoked): forget it
-        if (status === 404 || status === 410) await admin.from('push_subscriptions').delete().eq('endpoint', s.endpoint)
-        else console.error('push failed', status, (e as Error).message)
       }
     }),
   )
   return sent
+}
+
+/** An admin pushes a published announcement to every student, once. */
+async function sendAnnouncement(adminId: string, id: string) {
+  const { data: isAdmin } = await admin.from('admins').select('user_id').eq('user_id', adminId).maybeSingle()
+  if (!isAdmin) return json(403, { error: 'not_allowed' })
+  // claim it first, so two clicks (or two admins) can never send the same post twice
+  const { data: ann } = await admin.from('announcements').update({ pushed_at: new Date().toISOString() })
+    .eq('id', id).eq('published', true).is('pushed_at', null).select('id, title, body').maybeSingle()
+  if (!ann) return json(409, { error: 'already_sent_or_hidden' })
+
+  // every device of every active student, at most 8 per student
+  const subs: (Sub & { user_id: string })[] = []
+  for (let from = 0; ; from += 1000) {
+    const { data } = await admin.from('push_subscriptions').select('*, profiles!inner(onboarded, suspended)')
+      .eq('profiles.onboarded', true).eq('profiles.suspended', false).range(from, from + 999)
+    if (!data?.length) break
+    subs.push(...(data as (Sub & { user_id: string })[]))
+    if (data.length < 1000) break
+  }
+  const perUser = new Map<string, number>()
+  const targets = subs.filter((s) => {
+    // devices disguised as the Planner never get dorcmeet news: it would give the disguise away
+    if (s.disguise || !PUSH_HOST.test(s.endpoint)) return false
+    const n = (perUser.get(s.user_id) ?? 0) + 1
+    perUser.set(s.user_id, n)
+    return n <= 8
+  })
+  const payload = (s: Sub) => ({
+    title: 'dorcmeet',
+    body: s.show_preview && ann.body ? clip(`${ann.title} — ${ann.body}`, 140) : clip(ann.title, 120),
+    icon: '/icons/icon-192.png',
+    url: '/app?news=1',
+    tag: `news-${ann.id}`,
+  })
+  let sent = 0
+  for (let i = 0; i < targets.length; i += 25) {
+    const results = await Promise.all(targets.slice(i, i + 25).map((s) => sendOne(s, payload(s), 60 * 60 * 72, 'normal')))
+    sent += results.filter(Boolean).length
+  }
+  return json(200, { sent, devices: targets.length, students: perUser.size })
 }
 
 async function sendTest(userId: string) {
@@ -92,11 +144,11 @@ Deno.serve(async (req) => {
   const cfg = await getConfig()
   const body = await req.json().catch(() => ({}))
 
-  if (body.test === true) {
+  if (body.test === true || typeof body.announce === 'string') {
     const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
     const { data } = await admin.auth.getUser(token)
     if (!data.user) return json(401, { error: 'signed_out' })
-    return sendTest(data.user.id)
+    return body.test === true ? sendTest(data.user.id) : sendAnnouncement(data.user.id, body.announce)
   }
 
   if (!cfg.push_hook_secret || !timingSafeEqual(req.headers.get('x-hook-secret') ?? '', cfg.push_hook_secret)) return new Response('forbidden', { status: 401 })

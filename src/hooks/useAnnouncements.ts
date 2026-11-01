@@ -10,8 +10,8 @@ export function useAnnouncements(userId: string | undefined) {
   const [newSince, setNewSince] = useState('')
   const fetchedAt = useRef(0)
 
-  const refresh = useCallback(() => {
-    if (!userId || Date.now() - fetchedAt.current < 60_000) return
+  const refresh = useCallback((force = false) => {
+    if (!userId || (!force && Date.now() - fetchedAt.current < 60_000)) return
     fetchedAt.current = Date.now()
     loadAnnouncements().then(setItems).catch(() => { fetchedAt.current = 0 })
   }, [userId])
@@ -23,12 +23,19 @@ export function useAnnouncements(userId: string | undefined) {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [refresh])
 
-  const show = () => {
-    setNewSince(seen)
-    setOpen(true)
+  // whatever is on screen while the sheet is open counts as read (including posts that load late)
+  useEffect(() => {
+    if (!open || !items.length) return
     markSeen(items)
     setSeen(lastSeen())
-  }
+  }, [open, items])
 
-  return { items, unread: unreadCount(items, seen), open, show, close: () => setOpen(false), newSince }
+  const show = useCallback(() => {
+    setNewSince(lastSeen())
+    setOpen(true)
+    refresh(true)
+  }, [refresh])
+  const close = useCallback(() => setOpen(false), [])
+
+  return { items, unread: unreadCount(items, seen), open, show, close, newSince }
 }

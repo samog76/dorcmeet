@@ -35,7 +35,7 @@ export function AppShell() {
   useShareSpot(session?.user.id)
   const { unreadTotal, crushCount } = useInbox()
   const news = useAnnouncements(session?.user.id)
-  const { hide } = useDiscreet()
+  const { hide, hidden } = useDiscreet()
   const location = useLocation()
   const navigate = useNavigate()
   const outlet = useOutlet()
@@ -86,6 +86,27 @@ export function AppShell() {
     navigator.serviceWorker.addEventListener('message', onMsg)
     return () => navigator.serviceWorker.removeEventListener('message', onMsg)
   }, [navigate])
+
+  // a new announcement pops up once, a moment after the app opens (never over a chat or call, Quick
+  // Hide, or the one-time campus question); a tapped announcement notification (?news=1) opens it now
+  const { show: showNews, unread: newsUnread } = news
+  const autoShown = useRef(false)
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    if (params.get('news') === '1') {
+      params.delete('news')
+      navigate({ pathname: location.pathname, search: params.toString() ? `?${params}` : '' }, { replace: true })
+      autoShown.current = true
+      showNews()
+      return
+    }
+    if (autoShown.current || hidden || immersive || !profile?.campus || newsUnread === 0) return
+    const t = setTimeout(() => {
+      autoShown.current = true
+      showNews()
+    }, 1200)
+    return () => clearTimeout(t)
+  }, [location.search, location.pathname, navigate, hidden, immersive, profile?.campus, newsUnread, showNews])
 
   const logoTap = () => {
     const now = Date.now()

@@ -11,6 +11,8 @@ export interface Announcement {
   pinned: boolean
   published: boolean
   created_at: string
+  /** when it went out as a phone notification (each post can only be pushed once) */
+  pushed_at: string | null
 }
 
 const SEEN = 'dm.ann.seen'
@@ -47,8 +49,19 @@ export const unreadCount = (items: Announcement[], seen: string) => items.filter
 export type AnnouncementDraft = Pick<Announcement, 'title' | 'body' | 'image_url' | 'link_url' | 'pinned' | 'published'>
 
 export async function createAnnouncement(d: AnnouncementDraft) {
-  const { error } = await supabase.from('announcements').insert(d)
+  const { data, error } = await supabase.from('announcements').insert(d).select('id').single()
   if (error) throw new Error(error.message)
+  return (data as { id: string }).id
+}
+
+/** Sends a published announcement to every student's phone, once. Returns how many devices got it. */
+export async function pushAnnouncement(id: string) {
+  const { data, error } = await supabase.functions.invoke('push-send', { body: { announce: id } })
+  if (error) {
+    const status = (error as { context?: Response }).context?.status
+    throw new Error(status === 409 ? 'Already sent (or hidden), so it wasn’t sent again.' : 'Couldn’t send the notification. Try again.')
+  }
+  return data as { sent: number; devices: number; students: number }
 }
 
 export async function updateAnnouncement(id: string, patch: Partial<AnnouncementDraft>) {
