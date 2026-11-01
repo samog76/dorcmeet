@@ -4,12 +4,13 @@
     <meta charset="UTF-8" />
     <!-- what the page may load: our own files, Supabase, the map tiles and Google Fonts. The inline
          script below is allowed by its hash; if you edit it, update the sha256 here. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-J8OwTHWF2X/BFzcBEhitv102CuB3elixQ8ttzabJm0k='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://gyokexidsrjekzpicrnq.supabase.co; connect-src 'self' https://gyokexidsrjekzpicrnq.supabase.co wss://gyokexidsrjekzpicrnq.supabase.co https://tiles.openfreemap.org; worker-src 'self' blob:; child-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-7MPSvCvFefXA1kOsdVOkDxFudHodTxzeqSv1R3PI8Q8='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://gyokexidsrjekzpicrnq.supabase.co; connect-src 'self' https://gyokexidsrjekzpicrnq.supabase.co wss://gyokexidsrjekzpicrnq.supabase.co https://tiles.openfreemap.org; worker-src 'self' blob:; child-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#1F1517" />
-    <meta name="description" content="dorcmeet — quietly meet the people on your campus. Friends, study buddies, fellowship, and maybe something more." />
+    <meta name="description" content="dorcmeet is a discreet way for Babcock University students to meet: friends, study buddies, fellowship and maybe more. Secret crushes, campus map. Free." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -25,20 +26,54 @@
           document.getElementById('dm-app-title').content = 'Planner'
         }
       } catch (e) {}
+      // the static landing copy below is for search engines and link previews; app screens never show it
+      if (location.pathname !== '/') document.documentElement.classList.add('dm-app')
     </script>
     <link rel="canonical" href="https://dorcmeet.com/" />
     <meta property="og:site_name" content="dorcmeet" />
     <meta property="og:title" content="dorcmeet — meet people, quietly" />
-    <meta property="og:description" content="Friends, study buddies, fellowship — and maybe something more. Only for Babcock students." />
+    <meta property="og:description" content="Friends, study buddies, fellowship — and maybe something more. Only for Babcock students. Free." />
     <meta property="og:url" content="https://dorcmeet.com/" />
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_NG" />
+    <meta property="og:image" content="https://dorcmeet.com/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="dorcmeet: Meet people, quietly. A secret-crush card and Precision Find showing 8 m." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="dorcmeet — meet people, quietly" />
+    <meta name="twitter:description" content="Friends, study buddies, fellowship — and maybe something more. Only for Babcock students. Free." />
+    <meta name="twitter:image" content="https://dorcmeet.com/og-image.jpg" />
+    <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "WebSite", "name": "dorcmeet", "url": "https://dorcmeet.com/", "inLanguage": "en-NG", "description": "A discreet way for Babcock University students to meet."}, {"@context": "https://schema.org", "@type": "WebApplication", "name": "dorcmeet", "url": "https://dorcmeet.com/", "applicationCategory": "SocialNetworkingApplication", "operatingSystem": "Any (web browser)", "browserRequirements": "Requires JavaScript", "image": "https://dorcmeet.com/og-image.jpg", "description": "dorcmeet is a discreet way for Babcock University students to meet: friends, study buddies, fellowship and maybe more. Secret crushes, campus map. Free.", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "NGN"}}, {"@context": "https://schema.org", "@type": "Organization", "name": "dorcmeet", "url": "https://dorcmeet.com/", "logo": "https://dorcmeet.com/icons/icon-512.png"}]</script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <title>dorcmeet</title>
+    <title>dorcmeet — Meet Babcock students, quietly</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- what search engines and link previews read before the app loads; React replaces it on start -->
+      <style>.dm-app #seo{display:none} #seo{max-width:640px;margin:0 auto;padding:48px 24px;font-family:Geist,system-ui,sans-serif;color:#FFF4EA;background:#1F1517;line-height:1.5} #seo h1{font:400 56px/1 'Instrument Serif',Georgia,serif;margin:16px 0} #seo h2{font:400 26px/1.1 'Instrument Serif',Georgia,serif;margin:28px 0 6px} #seo p,#seo li{color:#E0CFC2} #seo a{color:#FF8F6B} #seo small{color:#9E897C}</style>
+      <main id="seo">
+        <p>dorcmeet · Made for Babcock University students</p>
+        <h1>Meet people, quietly.</h1>
+        <p>Friends outside your hall, a study buddy for the library, someone to sit with at vespers — and maybe something more. Subtle, safe, and only for Babcockians.</p>
+        <p><a href="/auth">Sign in with your Babcock student email</a> — it’s free.</p>
+        <h2>Discreet by design</h2>
+        <p>Aliases, blurred photos until you connect, and a one-tap disguise that turns the app into a study planner.</p>
+        <h2>Secret crush</h2>
+        <p>Hold up to three secret crushes. Nobody finds out — unless it’s mutual.</p>
+        <h2>Precision Find</h2>
+        <p>Meeting at the library? A live compass points you to each other, metre by metre. Only while you both allow it.</p>
+        <h2>Chat, voice & video</h2>
+        <p>Real-time messages and peer-to-peer calls without swapping numbers.</p>
+        <h2>Hangouts</h2>
+        <p>Study jams, food runs, fellowship circles. A normal reason to meet new people in public.</p>
+        <h2>Safe & respectful</h2>
+        <p>Babcock student emails only, verified by code. Block & report anywhere, public meet spots, Sabbath-aware by default.</p>
+        <p><small>dorcmeet is an independent student project and is not affiliated with or endorsed by Babcock University.</small></p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

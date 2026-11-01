@@ -10,6 +10,8 @@ interface DiscreetState {
 
 const Ctx = createContext<DiscreetState | null>(null)
 const KEY = 'dm.discreet'
+// the page's real title (index.html), restored when Quick Hide ends
+const TITLE = document.title
 
 function read(): boolean {
   try {
@@ -40,7 +42,7 @@ export function DiscreetProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
     const disguise = discreet || hidden
-    document.title = disguise ? 'Study Planner' : 'dorcmeet'
+    document.title = disguise ? 'Study Planner' : TITLE
     if (icon) icon.href = disguise ? '/notes.svg' : '/icon.svg'
   }, [discreet, hidden])
 

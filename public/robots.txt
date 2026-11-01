@@ -1,0 +1,9 @@
+# dorcmeet: only the public landing page is meant for search engines
+User-agent: *
+Disallow: /app$
+Disallow: /app/
+Disallow: /admin
+Disallow: /onboarding
+Disallow: /auth
+
+Sitemap: https://dorcmeet.com/sitemap.xml
