@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useMotionValue } from 'framer-motion'
-import { ArrowCounterClockwise, ArrowUUpLeft, CrownSimple, EnvelopeSimpleOpen, Heart, LockSimple, SlidersHorizontal, StarFour, X } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowUUpLeft, CrownSimple, EnvelopeSimpleOpen, Heart, LockSimple, Question, SlidersHorizontal, StarFour, X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -14,6 +14,8 @@ import { SwipeCard, type SwipeCardHandle, type SwipeDir } from '../components/Sw
 import { Sheet } from '../components/Sheet'
 import { ProfileOverlay } from '../components/ProfileOverlay'
 import { Empty } from '../components/Empty'
+import { HowMatchingSheet, YesSentPill, type Sent } from '../components/YesSent'
+import { firstYes } from '../lib/howMatching'
 import { Spinner } from '../components/Spinner'
 import { PageHeader } from '../components/PageHeader'
 import { Glyph } from '../components/Glyph'
@@ -30,6 +32,10 @@ export default function Discover() {
   const [deck, setDeck] = useState<Profile[]>([])
   const [loading, setLoading] = useState(true)
   const [viewing, setViewing] = useState<Profile | null>(null)
+  const [sent, setSent] = useState<Sent | null>(null)
+  const sentTimer = useRef<ReturnType<typeof setTimeout>>()
+  const [how, setHow] = useState<{ name?: string; crush?: boolean } | null>(null)
+  useEffect(() => () => clearTimeout(sentTimer.current), [])
   const [browseSabbath, setBrowseSabbath] = useState(false)
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const [filterOpen, setFilterOpen] = useState(false)
@@ -108,7 +114,16 @@ export default function Discover() {
       return
     }
     setLastPass(dir === 'pass' ? p : null)
-    if (dir === 'crush' && !data?.matched) toast('Crush saved. They’ll never know — unless it’s mutual.', 'success')
+    if (dir !== 'pass' && !data?.matched) {
+      const name = p.first_name || p.alias
+      // first yes on this device: explain that the other person has to say yes too
+      if (firstYes()) setHow({ name, crush: dir === 'crush' })
+      else {
+        setSent({ name, crush: dir === 'crush', key: Date.now() })
+        clearTimeout(sentTimer.current)
+        sentTimer.current = setTimeout(() => setSent(null), 2600)
+      }
+    }
     if (data?.matched) {
       ownMatches.current.add(data.match_id)
       celebrate({ peer: p, matchId: data.match_id, crush: !!data.crush })
@@ -130,14 +145,14 @@ export default function Discover() {
   // keyboard: ← pass, → connect, ↑ crush
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (viewing || celebration || (e.target as HTMLElement).closest('input,textarea,select')) return
+      if (viewing || celebration || how || (e.target as HTMLElement).closest('input,textarea,select')) return
       if (e.key === 'ArrowLeft') top.current?.fling('pass')
       if (e.key === 'ArrowRight') top.current?.fling('like')
       if (e.key === 'ArrowUp') top.current?.fling('crush')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [viewing, celebration])
+  }, [viewing, celebration, how])
 
   const shared = useMemo(() => {
     const mine = new Set(profile?.interests ?? [])
@@ -159,6 +174,9 @@ export default function Discover() {
             {likesCount > 0 && (
               <Link to="/app/likes" className="tag-outline text-[11px] transition hover:bg-gold/10" aria-label={`${likesCount} people like you`}><EnvelopeSimpleOpen size={13} /> {likesCount}</Link>
             )}
+            <button onClick={() => setHow({})} className="btn-icon" aria-label="How matching works">
+              <Question size={17} />
+            </button>
             <button onClick={() => setFilterOpen(true)} className="btn-icon relative" aria-label="Filters">
               <SlidersHorizontal size={17} />
               {activeFilters > 0 && <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-gold text-[11px] font-bold text-cocoa">{activeFilters}</span>}
@@ -177,6 +195,7 @@ export default function Discover() {
       </div>
 
       <div className="relative mt-3.5 min-h-0 flex-1">
+        <YesSentPill sent={sent} />
         {resting ? (
           <Empty
             emoji="🕯️"
@@ -251,6 +270,8 @@ export default function Discover() {
           </ActionButton>
         </div>
       )}
+
+      <HowMatchingSheet open={!!how} onClose={() => setHow(null)} name={how?.name} crush={how?.crush} />
 
       <ProfileOverlay
         profile={viewing}

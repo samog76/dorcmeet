@@ -58,7 +58,7 @@ export function NotificationsCard() {
           <p className="font-medium">Message notifications</p>
           <p className="mt-0.5 text-[13px] text-dusk-500">
             {state === 'on' && 'On for this device.'}
-            {state === 'off' && 'Get notified about new messages and calls.'}
+            {state === 'off' && 'Get notified about new matches, messages and calls.'}
             {state === 'denied' && 'Blocked — allow notifications for dorcmeet in your browser or phone settings.'}
             {state === 'unsupported' && 'This browser can’t show notifications.'}
             {state === 'needs-install' && 'On iPhone, add dorcmeet to your Home Screen first.'}

@@ -8,6 +8,9 @@
 // Announcements: an admin sends { announce: <announcement id> } with their own access token to push a
 // published announcement to every student's devices, once (pushed_at is claimed atomically).
 //
+// Matches: the on_match_push trigger sends { match_id, notify: [user ids] } when two people both said
+// yes; each of them gets "It's mutual" and the notification opens their chats, where it celebrates.
+//
 // Privacy: by default a notification only says "You have a new message". Devices that turned on
 // previews get the sender's name and text; devices installed with the disguised Planner icon get
 // "You have a new note" and open into the planner.
@@ -138,6 +141,37 @@ async function sendTest(userId: string) {
   return json(200, { sent, devices: subs.length })
 }
 
+async function sendMatch(matchId: string, notify: unknown[] | null) {
+  const { data: match } = await admin.from('matches').select('id, user_a, user_b, via_crush').eq('id', matchId).maybeSingle()
+  if (!match) return new Response('no match', { status: 200 })
+  const people = [match.user_a, match.user_b] as string[]
+  const to = notify ? people.filter((u) => notify.includes(u)) : people
+  let sent = 0
+  for (const user of to) {
+    const other = user === match.user_a ? match.user_b : match.user_a
+    const [{ data: peer }, { data: subs }] = await Promise.all([
+      admin.from('profiles').select('first_name, alias').eq('id', other).maybeSingle(),
+      admin.from('push_subscriptions').select('*').eq('user_id', user),
+    ])
+    if (!subs?.length) continue
+    const name = peer?.first_name || peer?.alias || 'Someone'
+    const headline = match.via_crush ? 'Mutual secret crush ✦' : 'It’s mutual ✦'
+    sent += await deliver(
+      subs,
+      (s) => {
+        const payload = s.disguise
+          ? { title: 'Planner', body: 'A new contact was added', icon: '/icons/planner-192.png', url: '/app/chats?disguise=1' }
+          : s.show_preview
+            ? { title: headline, body: `You and ${name} both said yes. Say hi 👋`, icon: '/icons/icon-192.png', url: '/app/chats' }
+            : { title: 'dorcmeet', body: `${headline} You have a new match. Say hi 👋`, icon: '/icons/icon-192.png', url: '/app/chats' }
+        return { ...payload, tag: `match-${match.id}` }
+      },
+      60 * 60 * 24 * 3,
+    )
+  }
+  return json(200, { sent })
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return new Response('method', { status: 405 })
@@ -153,6 +187,8 @@ Deno.serve(async (req) => {
 
   if (!cfg.push_hook_secret || !timingSafeEqual(req.headers.get('x-hook-secret') ?? '', cfg.push_hook_secret)) return new Response('forbidden', { status: 401 })
   if (typeof body.test_user_id === 'string') return sendTest(body.test_user_id)
+
+  if (typeof body.match_id === 'string') return sendMatch(body.match_id, Array.isArray(body.notify) ? body.notify : null)
 
   const { message_id } = body
   const { data: msg } = await admin.from('messages').select('id, match_id, sender_id, kind, body, meta').eq('id', message_id).maybeSingle()
