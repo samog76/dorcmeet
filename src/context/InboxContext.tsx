@@ -34,11 +34,13 @@ export interface Celebration {
   crush: boolean
 }
 
-// matches this device has already celebrated (or that existed before it started tracking), per account
-const seenKey = (me: string) => `dm.matches.seen.${me}`
-function loadSeen(me: string): Set<string> | null {
+// matches this device has already celebrated, per account. v2: v1 marked every existing match as seen
+// on first open, so the matches students missed before every match celebrated never showed.
+const seenKey = (me: string) => `dm.matches.seen.v2.${me}`
+const oldKey = (me: string) => `dm.matches.seen.${me}`
+function loadSeen(me: string, key = seenKey(me)): Set<string> | null {
   try {
-    const raw = localStorage.getItem(seenKey(me))
+    const raw = localStorage.getItem(key)
     return raw ? new Set(JSON.parse(raw) as string[]) : null
   } catch {
     return null
@@ -47,9 +49,27 @@ function loadSeen(me: string): Set<string> | null {
 function saveSeen(me: string, seen: Set<string>) {
   try {
     localStorage.setItem(seenKey(me), JSON.stringify([...seen].slice(-300)))
+    localStorage.removeItem(oldKey(me))
   } catch {
     /* private mode: they may see a celebration again, that's all */
   }
+}
+
+// before this moment only the swiper of a Discover match saw the celebration
+const EVERY_MATCH_SINCE = Date.parse('2026-11-01T18:34:00Z')
+// until then, a device starting fresh replays the matches its student missed (all but their first)
+const REPLAY_UNTIL = Date.parse('2026-11-15T00:00:00Z')
+
+/** What a device that has never tracked matches counts as already seen. */
+function firstSeen(me: string, list: MatchWithPeer[]): Set<string> {
+  if (Date.now() > REPLAY_UNTIL) return new Set(list.map((m) => m.id))
+  const seen = new Set<string>()
+  const first = [...list].sort((a, b) => a.created_at.localeCompare(b.created_at))[0]
+  if (first) seen.add(first.id) // they saw their first match celebrate
+  // matches since every match celebrates were already shown by the version before this one
+  const before = loadSeen(me, oldKey(me))
+  for (const m of list) if (before?.has(m.id) && Date.parse(m.created_at) >= EVERY_MATCH_SINCE) seen.add(m.id)
+  return seen
 }
 
 const Ctx = createContext<InboxState | null>(null)
@@ -72,14 +92,23 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   const [celebration, setCelebration] = useState<Celebration | null>(null)
   const waiting = useRef<Celebration[]>([])
   const seen = useRef<Set<string> | null>(null)
+  // celebrations shown or waiting in this session
+  const shown = useRef(new Set<string>())
 
   const celebrate = useCallback(
     (c: Celebration) => {
       if (!me) return
-      seen.current ??= loadSeen(me) ?? new Set()
-      if (seen.current.has(c.matchId)) return
-      seen.current.add(c.matchId)
-      saveSeen(me, seen.current)
+      seen.current ??= loadSeen(me)
+      if (seen.current) {
+        if (seen.current.has(c.matchId)) return
+        seen.current.add(c.matchId)
+        saveSeen(me, seen.current)
+      } else {
+        // the list hasn't loaded yet: the match list's first load leaves out ownMatches, so remember it there
+        if (ownMatches.current.has(c.matchId) && shown.current.has(c.matchId)) return
+        ownMatches.current.add(c.matchId)
+      }
+      shown.current.add(c.matchId)
       setCelebration((cur) => {
         if (!cur) return c
         waiting.current.push(c)
@@ -95,17 +124,13 @@ export function InboxProvider({ children }: { children: ReactNode }) {
     (list: MatchWithPeer[]) => {
       // ignore a stale list left over from another account
       if (!me || list.some((m) => m.user_a !== me && m.user_b !== me)) return
-      const stored = seen.current ?? loadSeen(me)
-      if (!stored) {
-        // first time on this device: everything so far counts as already seen
-        seen.current = new Set(list.map((m) => m.id))
-        saveSeen(me, seen.current)
-        return
-      }
+      const stored = seen.current ?? loadSeen(me) ?? firstSeen(me, list)
       seen.current = stored
       // in discreet mode nothing pops up; they're celebrated once it's switched off
       if (discreetRef.current) return
-      const fresh = list.filter((m) => !stored.has(m.id) && !ownMatches.current.has(m.id))
+      // matches made on this device celebrated as they happened
+      for (const m of list) if (ownMatches.current.has(m.id)) stored.add(m.id)
+      const fresh = list.filter((m) => !stored.has(m.id))
       fresh.sort((a, b) => a.created_at.localeCompare(b.created_at))
       // a long time away shouldn't mean a long line of pop-ups: the newest three, the rest just appear in Chats
       for (const m of fresh.slice(0, -3)) stored.add(m.id)
@@ -150,6 +175,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   // another account signing in on this device starts with its own list
   useEffect(() => {
     seen.current = null
+    shown.current = new Set()
     waiting.current = []
     setCelebration(null)
   }, [me])
