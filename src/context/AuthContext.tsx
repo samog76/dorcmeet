@@ -5,6 +5,7 @@ import type { Profile } from '../lib/types'
 import { disablePush } from '../lib/push'
 import { setSharingSpot } from '../lib/presence'
 import { deletePhoto } from '../lib/photos'
+import { SIGNED_OUT_ELSEWHERE, endedElsewhere } from '../lib/session'
 
 interface AuthState {
   session: Session | null
@@ -29,6 +30,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAdmin, setIsAdmin] = useState(false)
 
   const retry = useRef<ReturnType<typeof setTimeout>>()
+  // true while this device's own "Sign out" runs, so it isn't mistaken for a sign-in elsewhere
+  const userSignOut = useRef(false)
   const loadProfile = useCallback(async (uid: string | undefined) => {
     clearTimeout(retry.current)
     if (!uid) {
@@ -61,6 +64,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     let lastUid: string | undefined
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      // signed out without tapping "Sign out" here: the account signed in on another device
+      if (event === 'SIGNED_OUT' && lastUid && !userSignOut.current) {
+        try {
+          sessionStorage.setItem(SIGNED_OUT_ELSEWHERE, '1')
+        } catch {
+          /* storage unavailable */
+        }
+      }
+      if (event === 'SIGNED_OUT') userSignOut.current = false
       setSession(s)
       // token refreshes and the "signed in again" that fires when the tab comes back don't change who
       // you are, so don't reload the profile for them
@@ -72,6 +84,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     return () => sub.subscription.unsubscribe()
   }, [loadProfile])
+
+  // one device at a time: notice soon after another device signs in on this account
+  useEffect(() => {
+    if (!session?.user.id) return
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return
+      const { error } = await supabase.auth.getUser()
+      if (!endedElsewhere(error)) return
+      try {
+        sessionStorage.setItem(SIGNED_OUT_ELSEWHERE, '1')
+      } catch {
+        /* storage unavailable */
+      }
+      await disablePush().catch(() => {})
+      await supabase.auth.signOut({ scope: 'local' })
+      setProfile(null)
+    }
+    check()
+    const t = setInterval(check, 2 * 60_000)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      clearInterval(t)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [session?.user.id])
 
   // heartbeat for "online now"
   useEffect(() => {
@@ -111,11 +148,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const signOut = useCallback(async () => {
+    userSignOut.current = true
     // stop this device getting the account's notifications once signed out
     await disablePush().catch(() => {})
     // and stop showing their campus spot
     await setSharingSpot(false).catch(() => {})
-    await supabase.auth.signOut()
+    // this device only (the default would sign the account out everywhere)
+    await supabase.auth.signOut({ scope: 'local' })
     setProfile(null)
   }, [])
 

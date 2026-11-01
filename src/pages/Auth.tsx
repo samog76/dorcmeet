@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, EnvelopeSimple, LinkSimple, SealCheck } from '@phosphor-icons/react'
+import { ArrowLeft, DeviceMobile, EnvelopeSimple, LinkSimple, SealCheck } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { isBabcockEmail } from '../lib/util'
 import { signInWithPastedLink } from '../lib/authLink'
 import { sendEmailCode, verifyEmailCode } from '../lib/emailCode'
+import { SIGNED_OUT_ELSEWHERE } from '../lib/session'
 import { Aurora } from '../components/Aurora'
 import { LogoMark, Wordmark } from '../components/Logo'
 
@@ -22,6 +23,16 @@ function friendly(message: string) {
 export default function Auth() {
   const [step, setStep] = useState<'email' | 'code'>('email')
   const [email, setEmail] = useState('')
+  // this device was signed out because the account signed in somewhere else
+  const [elsewhere] = useState(() => {
+    try {
+      const v = sessionStorage.getItem(SIGNED_OUT_ELSEWHERE) === '1'
+      sessionStorage.removeItem(SIGNED_OUT_ELSEWHERE)
+      return v
+    } catch {
+      return false
+    }
+  })
   const [code, setCode] = useState<string[]>(Array(CODE_LENGTH).fill(''))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -124,6 +135,14 @@ export default function Auth() {
           <AnimatePresence mode="wait">
             {step === 'email' ? (
               <motion.div key="email" initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.25 }}>
+                {elsewhere && (
+                  <div className="mt-6 flex items-start gap-3 rounded-[14px] bg-[color-mix(in_srgb,#FFB547_9%,#2C1F21)] p-3.5 shadow-[inset_0_0_0_1px_rgba(255,181,71,.35)]" role="status">
+                    <DeviceMobile size={20} className="mt-0.5 shrink-0 text-gold" />
+                    <p className="text-[13px] leading-snug text-dusk-200">
+                      <span className="font-semibold text-cream">You were signed out on this device</span> because your account signed in somewhere else. dorcmeet stays signed in on one device at a time. Sign in again to use it here.
+                    </p>
+                  </div>
+                )}
                 <h1 className="h-display mt-[34px] text-[42px] leading-[1.02]" style={{ animation: 'rise .6s .08s both' }}>
                   Babcockians <span className="text-grad">only.</span>
                 </h1>

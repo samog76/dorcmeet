@@ -1,5 +1,6 @@
 import type { EmailOtpType } from '@supabase/supabase-js'
 import { supabase } from './supabase'
+import { claimThisDevice } from './session'
 
 /**
  * Sign in from a pasted email link, or from the address a used link redirected to.
@@ -22,7 +23,9 @@ export async function signInWithPastedLink(raw: string): Promise<string | null> 
   const refresh = params.get('refresh_token')
   if (access && refresh) {
     const { error } = await supabase.auth.setSession({ access_token: access, refresh_token: refresh })
-    return error ? 'That sign-in link has expired. Request a new code.' : null
+    if (error) return 'That sign-in link has expired. Request a new code.'
+    await claimThisDevice().catch(() => {})
+    return null
   }
 
   // 2) the link inside the email (…/auth/v1/verify?token=…&type=signup|magiclink)
@@ -31,7 +34,9 @@ export async function signInWithPastedLink(raw: string): Promise<string | null> 
     const t = params.get('type')
     const type: EmailOtpType = t === 'signup' ? 'signup' : t === 'invite' ? 'invite' : 'email'
     const { error } = await supabase.auth.verifyOtp({ token_hash: token, type })
-    return error ? 'That link was already used or has expired. Request a new code and paste the newest link.' : null
+    if (error) return 'That link was already used or has expired. Request a new code and paste the newest link.'
+    await claimThisDevice().catch(() => {})
+    return null
   }
 
   if (params.get('error_description')) return params.get('error_description')!.replace(/\+/g, ' ')

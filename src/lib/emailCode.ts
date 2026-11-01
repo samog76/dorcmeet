@@ -1,5 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from './supabase'
+import { claimThisDevice } from './session'
 
 /** Talks to the `email-code` edge function, which emails our own 6-digit code. */
 async function call(body: Record<string, string>): Promise<{ data?: Record<string, unknown>; error?: string; status?: number; extra?: Record<string, unknown> }> {
@@ -48,5 +49,7 @@ export async function verifyEmailCode(email: string, code: string): Promise<stri
   let { error } = await supabase.auth.verifyOtp({ token_hash, type: 'email' })
   if (error) ({ error } = await supabase.auth.verifyOtp({ token_hash, type: 'magiclink' }))
   if (error) return /banned/i.test(error.message) ? 'This account has been suspended.' : 'Sign-in failed. Send a new code and try again.'
+  // signed in here: any other device on this account is signed out
+  await claimThisDevice().catch(() => {})
   return null
 }
