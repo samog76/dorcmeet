@@ -46,7 +46,7 @@ export function ProfileOverlay({ profile, shared, onClose, onPass, onCrush, onLi
             {profile.photos.length > 0 ? (
               <div className="scrollbar-none flex h-full snap-x snap-mandatory overflow-x-auto">
                 {profile.photos.map((src) => (
-                  <img key={src} src={src} alt="" className={`h-full w-full shrink-0 snap-center object-cover ${profile.blur_photos ? 'scale-110 blur-2xl' : ''}`} />
+                  <img key={src} src={src} alt="" className="h-full w-full shrink-0 snap-center object-cover" />
                 ))}
               </div>
             ) : (

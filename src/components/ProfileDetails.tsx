@@ -3,9 +3,10 @@ import type { Profile } from '../lib/types'
 import { INTENTS } from '../lib/campus'
 import { age } from '../lib/util'
 import { Glyph } from './Glyph'
+import { CatfishPanel } from './CatfishMeter'
 
 /** The scrollable "about" half of a profile, shared by cards, sheets and previews. */
-export function ProfileDetails({ profile, shared = [] }: { profile: Profile; shared?: string[] }) {
+export function ProfileDetails({ profile, shared = [], meter = true }: { profile: Profile; shared?: string[]; meter?: boolean }) {
   const a = age(profile)
   const rise = (d: number) => ({ animation: `rise .5s ${d}s both` })
   return (
@@ -23,6 +24,8 @@ export function ProfileDetails({ profile, shared = [] }: { profile: Profile; sha
         {profile.hall && <span className="tag-neutral"><Buildings size={13} /> {profile.hall}</span>}
         {profile.campus === 'iperu' && <span className="tag-neutral"><MapPin size={13} /> Iperu campus</span>}
       </div>
+
+      {meter && <div className="mt-3.5" style={rise(0.28)}><CatfishPanel id={profile.id} /></div>}
 
       {profile.bio && <p className="mt-3.5 text-[15px] leading-[1.55] text-dusk-200" style={rise(0.3)}>{profile.bio}</p>}
 

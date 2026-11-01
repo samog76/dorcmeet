@@ -6,12 +6,12 @@ import { Aurora } from '../components/Aurora'
 import { LogoMark, Wordmark } from '../components/Logo'
 
 const FEATURES = [
-  { icon: EyeSlash, title: 'Discreet by design', body: 'Aliases, blurred photos until you connect, and a one-tap disguise that turns the app into a study planner.' },
+  { icon: EyeSlash, title: 'Discreet by design', body: 'Aliases, a discreet mode, and a one-tap disguise that turns the app into a study planner.' },
   { icon: StarFour, title: 'Secret crush', body: 'Hold up to three secret crushes. Nobody finds out — unless it’s mutual.' },
   { icon: MapPin, title: 'Precision Find', body: 'Meeting at the library? A live compass points you to each other, metre by metre. Only while you both allow it.' },
   { icon: Phone, title: 'Chat, voice & video', body: 'Real-time messages, typing indicators, and peer-to-peer calls without swapping numbers.' },
   { icon: UsersThree, title: 'Hangouts', body: 'Study jams, food runs, fellowship circles. A normal reason to meet new people in public.' },
-  { icon: ShieldCheck, title: 'Safe & respectful', body: 'Babcock emails only, verified by code. Block & report anywhere, public meet spots, Sabbath-aware by default.' },
+  { icon: ShieldCheck, title: 'Safe & respectful', body: 'Babcock emails only, verified by code. A catfish meter on every profile, block & report anywhere, public meet spots.' },
 ]
 
 const scrollTimelines = typeof CSS !== 'undefined' && CSS.supports?.('animation-timeline: view()')

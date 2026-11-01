@@ -1,10 +1,11 @@
 import { animate, motion, useMotionValue, useMotionValueEvent, useTransform, type MotionValue, type PanInfo } from 'framer-motion'
-import { CaretUp, Check, EyeSlash, SealCheck, StarFour } from '@phosphor-icons/react'
+import { CaretUp, Check, SealCheck, StarFour } from '@phosphor-icons/react'
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
 import type { Profile } from '../lib/types'
 import { INTENTS } from '../lib/campus'
 import { age, isOnline, toneFor } from '../lib/util'
 import { Glyph } from './Glyph'
+import { CatfishChip } from './CatfishMeter'
 
 export type SwipeDir = 'like' | 'pass' | 'crush'
 export interface SwipeCardHandle { fling: (dir: SwipeDir) => void }
@@ -128,17 +129,12 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
                   initial={{ opacity: 0.4, scale: 1.04 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ duration: 0.35 }}
-                  className={`h-full w-full object-cover ${profile.blur_photos ? 'scale-110 blur-2xl' : ''}`}
+                  className="h-full w-full object-cover"
                 />
               ) : (
                 <span className="pointer-events-none absolute -right-5 top-[30px] text-[280px] font-medium leading-none text-ember-100 opacity-[.12]">
                   {(profile.first_name || profile.alias || '?')[0]}
                 </span>
-              )}
-              {profile.blur_photos && (
-                <div className="absolute inset-0 grid place-items-center">
-                  <span className="tag-neutral bg-ink/50 backdrop-blur"><EyeSlash size={14} /> Photos reveal when you connect</span>
-                </div>
               )}
             </div>
 
@@ -176,6 +172,7 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
                   {[profile.level && `${profile.level}L`, profile.department || profile.faculty].filter(Boolean).join(' · ')}
                 </p>
                 <div className="mt-2.5 flex flex-wrap gap-[5px]">
+                  <CatfishChip id={profile.id} />
                   {isOnline(profile) && <span className="tag-neutral text-mint"><span className="h-1.5 w-1.5 rounded-full bg-mint" />Online</span>}
                   {profile.intents.slice(0, 2).map((i) => {
                     const it = INTENTS.find((t) => t.id === i)

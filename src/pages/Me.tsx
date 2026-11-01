@@ -12,6 +12,7 @@ import { useDiscreet } from '../context/DiscreetContext'
 import { Avatar } from '../components/Avatar'
 import { PhotoGrid } from '../components/PhotoGrid'
 import { ProfileDetails } from '../components/ProfileDetails'
+import { CatfishPanel } from '../components/CatfishMeter'
 import { SettingRow } from '../components/Switch'
 import { AboutFields, BasicsFields, CampusFields, IntentFields, InterestFields, type Draft } from '../components/ProfileForm'
 import type { Profile } from '../lib/types'
@@ -87,6 +88,7 @@ export default function Me() {
         </div>
       </div>
 
+      <div className="mt-2.5" style={{ animation: 'rise .5s .04s both' }}><CatfishPanel id={profile.id} own onFix={() => setTab('Edit')} /></div>
       <Link to="/app/plus" className={`${row} mt-2.5 ${plus ? 'shadow-[inset_0_0_0_1px_#FFB547]' : 'shadow-[inset_0_0_0_1px_#5E2620] hover:shadow-[inset_0_0_0_1px_#FF6B5B]'}`} style={{ animation: 'rise .5s .06s both' }}>
         <CrownSimple size={22} weight={plus ? 'fill' : 'regular'} className={`shrink-0 ${plus ? 'text-gold' : 'text-ember'}`} />
         <span className="flex-1">
@@ -139,7 +141,7 @@ export default function Me() {
                   {(profile.first_name || profile.alias || '?')[0]}
                 </div>
               )}
-              <ProfileDetails profile={profile} />
+              <ProfileDetails profile={profile} meter={false} />
               <p className="mt-3.5 text-center text-xs text-dusk-600">This is how others see you.</p>
             </div>
           )}
@@ -164,7 +166,6 @@ export default function Me() {
             <div className="flex flex-col gap-2.5">
               <div className="divide-y divide-cream/[0.06] rounded-card bg-surface px-4">
                 <SettingRow title="Discreet mode" body="Tab shows “Study Planner”, previews and names hidden in chats, photos blurred in lists." checked={discreet} onChange={setDiscreet} />
-                <SettingRow title="Blur my photos" body="Others see a blur until you connect." checked={profile.blur_photos} onChange={(v) => toggle({ blur_photos: v })} />
                 {plus ? (
                   <SettingRow title="Stealth mode" body="Only people you’ve said yes to can find you in Discover." checked={profile.stealth} onChange={(v) => toggle({ stealth: v })} />
                 ) : (

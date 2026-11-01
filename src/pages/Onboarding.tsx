@@ -6,7 +6,6 @@ import { useToast } from '../context/ToastContext'
 import { Aurora } from '../components/Aurora'
 import { LogoMark } from '../components/Logo'
 import { PhotoGrid } from '../components/PhotoGrid'
-import { SettingRow } from '../components/Switch'
 import { AboutFields, BasicsFields, CampusFields, IntentFields, InterestFields, type Draft } from '../components/ProfileForm'
 import { randomAlias } from '../lib/util'
 import { CAMPUS_HALLS } from '../lib/campus'
@@ -111,16 +110,13 @@ export default function Onboarding() {
                     <div className="flex items-start gap-3 rounded-[14px] bg-[color-mix(in_srgb,#FF6B5B_9%,#2C1F21)] p-3.5 shadow-[inset_0_0_0_1px_#5E2620]">
                       <StarFour size={18} weight="fill" className="mt-0.5 shrink-0 text-ember" />
                       <p className="text-[13px] leading-snug text-ember-200">
-                        <span className="font-semibold text-cream">Add a photo to get more matches.</span> People are more likely to say hi when they can see who they’re talking to. Shy? Turn on the blur below.
+                        <span className="font-semibold text-cream">Add a photo to get more matches.</span> People are more likely to say hi when they can see who they’re talking to, and profiles without photos show a higher catfish risk.
                       </p>
                     </div>
                   ) : (
                     <p className="flex items-center gap-2 text-[13px] text-mint"><CheckCircle size={16} weight="fill" /> Nice. Profiles with photos get more matches.</p>
                   )}
                   <PhotoGrid uid={session.user.id} photos={d.photos} onChange={(photos) => set({ photos })} />
-                  <div className="rounded-card bg-surface px-3.5">
-                    <SettingRow title="Blur until we connect" body="People see a soft blur until you both connect." checked={d.blur_photos} onChange={(v) => set({ blur_photos: v })} />
-                  </div>
                 </div>
               )}
               {step === 5 && <AboutFields d={d} set={set} />}
