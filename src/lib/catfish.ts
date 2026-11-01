@@ -7,6 +7,8 @@ export interface Meter {
   level: 'low' | 'medium' | 'high'
   /** '+…' counts in their favour, '-…' against them */
   reasons: string[]
+  /** warnings from the dorcmeet team (missing before migration 0022, so treat as 0) */
+  warnings?: number
 }
 
 const cache = new Map<string, Promise<Meter | null>>()

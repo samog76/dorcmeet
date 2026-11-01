@@ -14,6 +14,7 @@ export function CatfishChip({ id }: { id: string }) {
   return (
     <span className={`inline-flex items-center gap-[5px] rounded-full bg-ink/45 px-[10px] py-1 text-xs font-medium backdrop-blur ${L.tone} ${L.ring}`}>
       <I size={13} weight="fill" /> Catfish: {L.short}
+      {!!m.warnings && <span className="ml-0.5 border-l border-cream/20 pl-[6px] text-ember">{m.warnings} warning{m.warnings === 1 ? '' : 's'}</span>}
     </span>
   )
 }
@@ -32,6 +33,11 @@ export function CatfishPanel({ id, own = false, onFix }: { id: string; own?: boo
         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-dusk-400">{own ? 'Your catfish meter' : 'Catfish meter'}</p>
         <span className={`flex items-center gap-1.5 text-[13px] font-semibold ${L.tone}`}><I size={15} weight="fill" /> {L.label}</span>
       </div>
+      {!!m.warnings && (
+        <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-ember/15 px-2.5 py-1 text-[12px] font-semibold text-ember">
+          <Warning size={13} weight="fill" /> {m.warnings} warning{m.warnings === 1 ? '' : 's'} from the dorcmeet team
+        </p>
+      )}
       {/* the bar fills with risk: full is high */}
       <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-cream/10">
         <div className={`h-full rounded-full ${L.bar}`} style={{ width: `${Math.max(6, 100 - m.score)}%`, transition: 'width .6s cubic-bezier(.2,.9,.2,1)' }} />
