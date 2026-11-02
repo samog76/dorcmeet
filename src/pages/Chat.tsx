@@ -20,6 +20,9 @@ import { Spinner } from '../components/Spinner'
 import { Glyph } from '../components/Glyph'
 import { StickerSheet } from '../components/StickerSheet'
 
+// Delete chat needs migration 0026 (clear_chat) on the database; switch on once it's applied
+const DELETE_CHAT_READY = false
+
 const REPORT_REASONS = ['Harassment or pressure', 'Fake profile', 'Inappropriate photos', 'Spam or scam', 'Underage', 'Something else']
 
 function dayLabel(iso: string) {
@@ -440,7 +443,7 @@ export default function Chat() {
         <div className="flex flex-col gap-1">
           <MenuItem icon={<User size={18} />} label="View profile" onClick={() => setSheet('profile')} />
           <MenuItem icon={<Crosshair size={18} />} label="Precision Find" onClick={() => navigate(`/app/find/${matchId}`)} />
-          <MenuItem icon={<Trash size={18} />} label="Delete chat" onClick={deleteChat} />
+          {DELETE_CHAT_READY && <MenuItem icon={<Trash size={18} />} label="Delete chat" onClick={deleteChat} />}
           <MenuItem icon={<UserMinus size={18} />} label="Unmatch" onClick={unmatch} />
           <MenuItem icon={<Flag size={18} />} label="Block & report" danger onClick={() => setSheet('report')} />
         </div>
