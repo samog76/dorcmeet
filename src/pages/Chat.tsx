@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion'
-import { ArrowBendUpLeft, ArrowLeft, CalendarPlus, Camera, Plus, Crosshair, DotsThreeVertical, Flag, MapPin, PaperPlaneRight, Phone, PhoneIncoming, PhoneOutgoing, Sparkle, Sticker, User, UserMinus, VideoCamera, X } from '@phosphor-icons/react'
+import { ArrowBendUpLeft, ArrowLeft, CalendarPlus, Camera, Plus, Crosshair, DotsThreeVertical, Flag, MapPin, PaperPlaneRight, Phone, PhoneIncoming, PhoneOutgoing, Sparkle, Sticker, Trash, User, UserMinus, VideoCamera, X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useVtNavigate } from '../hooks/useVtNavigate'
@@ -217,6 +217,18 @@ export default function Chat() {
     })
   }
 
+  // deletes the messages for you only; you stay connected and they keep their copy
+  const deleteChat = async () => {
+    if (!confirm(`Delete this chat? The messages disappear for you only — ${name} keeps theirs, and you stay connected. To remove it for both of you, unmatch instead.`)) return
+    setSheet(null)
+    const { error } = await supabase.rpc('clear_chat', { m: matchId })
+    if (error) return toast('Couldn’t delete the chat — check your connection and try again.', 'error')
+    setMessages([])
+    setReplyTo(null)
+    refresh()
+    toast('Chat deleted', 'success')
+  }
+
   const unmatch = async () => {
     if (!confirm(`Unmatch ${discreet ? peer?.alias || displayName(peer) : displayName(peer)}? Your chat will be deleted for both of you.`)) return
     const { error } = await supabase.from('matches').delete().eq('id', matchId)
@@ -428,6 +440,7 @@ export default function Chat() {
         <div className="flex flex-col gap-1">
           <MenuItem icon={<User size={18} />} label="View profile" onClick={() => setSheet('profile')} />
           <MenuItem icon={<Crosshair size={18} />} label="Precision Find" onClick={() => navigate(`/app/find/${matchId}`)} />
+          <MenuItem icon={<Trash size={18} />} label="Delete chat" onClick={deleteChat} />
           <MenuItem icon={<UserMinus size={18} />} label="Unmatch" onClick={unmatch} />
           <MenuItem icon={<Flag size={18} />} label="Block & report" danger onClick={() => setSheet('report')} />
         </div>
