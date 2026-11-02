@@ -5,7 +5,7 @@ import { Sheet } from './Sheet'
 import { useToast } from '../context/ToastContext'
 import { useInstallState } from '../hooks/useInstallState'
 import {
-  dismissInstall, getHomeIcon, inAppBrowser, installDismissedRecently, isAndroid, isIOS, promptInstall, setHomeIcon, type HomeIcon,
+  androidCanInstall, CHROME_INTENT, dismissInstall, getHomeIcon, inAppBrowser, installDismissedRecently, isAndroid, isIOS, promptInstall, setHomeIcon, type HomeIcon,
 } from '../lib/install'
 
 export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -81,6 +81,21 @@ export function InstallSteps({ onInstalled }: { onInstalled?: () => void }) {
         >
           <Copy size={16} /> Copy dorcmeet.com
         </button>
+      </div>
+    ) : isAndroid && !androidCanInstall ? (
+      <div className="rounded-3xl border border-gold/30 bg-gold/10 p-4 text-sm">
+        <p className="font-semibold text-gold">Open dorcmeet in Chrome</p>
+        <p className="mt-1 text-cream/80">This browser can only add a shortcut that opens back here. Chrome installs dorcmeet as a real app — tap below, then tap <b>Install</b> in Chrome.</p>
+        <a href={CHROME_INTENT} className="btn-primary mt-3 w-full py-3.5 text-base">
+          <DownloadSimple size={18} /> Open in Chrome
+        </a>
+        <button
+          className="btn-ghost mt-2 w-full"
+          onClick={() => navigator.clipboard?.writeText('https://dorcmeet.com').then(() => toast('Link copied — paste it in Chrome', 'success'))}
+        >
+          <Copy size={16} /> Copy dorcmeet.com
+        </button>
+        <p className="mt-2 text-xs text-cream/60">Added a shortcut already? Delete it from your Home Screen, then add dorcmeet from Chrome.</p>
       </div>
     ) : promptable ? (
       <motion.button whileTap={{ scale: 0.97 }} className="btn-primary w-full py-4 text-base" onClick={install}>

@@ -2,7 +2,7 @@ import { motion } from 'framer-motion'
 import { ArrowLeft, BellRinging, CheckCircle, DeviceMobile, Lightning, Lock } from '@phosphor-icons/react'
 import { Link } from 'react-router-dom'
 import { useInstallState } from '../hooks/useInstallState'
-import { isIOS, justInstalled } from '../lib/install'
+import { androidCanInstall, isAndroid, isIOS, justInstalled } from '../lib/install'
 import { InstallSteps } from './InstallSheet'
 import { LogoMark, Wordmark } from './Logo'
 
@@ -55,7 +55,8 @@ export function InstallGate() {
             <div className="mt-5 space-y-2 text-center text-[13px] leading-snug text-dusk-500">
               {isIOS && <p>Don’t see <b className="text-dusk-300">Add to Home Screen</b>? You may be in WhatsApp’s or Instagram’s browser: open <b className="text-dusk-300">dorcmeet.com</b> in Safari first.</p>}
               {isIOS && <p>You’ll sign in once inside the app, with your student email.</p>}
-              <p>Already added it? Open dorcmeet from your Home Screen. On a laptop, dorcmeet works in any browser.</p>
+              {/* a shortcut from a browser that can't install opens straight back here, so don't send them to it */}
+              <p>{isAndroid && !androidCanInstall ? 'On a laptop, dorcmeet works in any browser.' : 'Already added it? Open dorcmeet from your Home Screen. On a laptop, dorcmeet works in any browser.'}</p>
             </div>
           </>
         )}

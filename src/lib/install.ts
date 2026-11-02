@@ -28,6 +28,23 @@ export const isAndroid = /Android/i.test(ua)
 /** Instagram, Facebook, Snapchat, TikTok etc. open links in their own browser, which can't install apps. */
 export const inAppBrowser = /Instagram|FBAN|FBAV|Snapchat|TikTok|Line\/|Twitter|LinkedInApp/i.test(ua)
 
+/**
+ * Android browsers that really install dorcmeet as an app (it then opens full-screen on its own).
+ * Others, like the HiBrowser and Phoenix that come on Infinix, Tecno and itel phones, only make a
+ * shortcut that opens back in the browser, so the install screen would come straight back.
+ */
+export const androidCanInstall =
+  isAndroid &&
+  (/SamsungBrowser|EdgA/.test(ua) ||
+    (/Chrome\/\d/.test(ua) &&
+      !/; wv\)|Version\/\d|HiBrowser|PHX|Phoenix|UCBrowser|UCWEB|OPR\/|Opera|MiuiBrowser|XiaoMi|HeyTap|VivoBrowser|OppoBrowser|YaBrowser|GSA\/|DuckDuckGo|Firefox|AlohaBrowser|Puffin|Kiwi/.test(ua)))
+
+/** Opens dorcmeet in Chrome on Android (or Chrome's Play Store page if it isn't installed). */
+export const CHROME_INTENT =
+  'intent://dorcmeet.com/app#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' +
+  encodeURIComponent('https://play.google.com/store/apps/details?id=com.android.chrome') +
+  ';end'
+
 /** Phones only: iPhone, or Android with "Mobile" in its user agent (Android tablets leave it out). iPads and computers keep the browser. */
 export const isPhone = /iPhone|iPod/i.test(ua) || (/Android/i.test(ua) && /Mobile/i.test(ua))
 
